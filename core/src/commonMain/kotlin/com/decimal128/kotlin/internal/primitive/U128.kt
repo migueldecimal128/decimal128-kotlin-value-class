@@ -7,11 +7,11 @@
 //
 // In Kotlin: there is no native 128-bit type, so the dwords are physically real and
 // 128-bit arithmetic is synthesized from them (see U128Arith). An immutable value
-// holder, value-returned, as in Java.
+// class, value-returned; there are no fill-in forms.
 
 package com.decimal128.kotlin.internal.primitive
 
-class U128(var dw0: Long = 0L, var dw1: Long = 0L) {
+value class U128(val dw0: Long = 0L, val dw1: Long = 0L) {
 
     override fun toString(): String {
         return "U128(0x" + dw1.toULong().toString(16) + "_" + dw0.toULong().toString(16) + ")"

@@ -16,8 +16,9 @@ package com.decimal128.kotlin.internal.primitive
 // intermediates are synthesized from Longs: umulHi_64_64x64 for the 64x64->high
 // product, hand-rolled carry/borrow chains (carryBitOf) for the 128-bit add/sub, and
 // the 128/64 divide for the one reciprocal-build divide. The hot intermediates stay raw
-// (lo, hi) Long pairs (no U128 objects), and the steps fill a caller-reused buffer
-// (PrimitiveLayer.md Section 6.4). Long arithmetic wraps, matching Swift's & operators.
+// (lo, hi) Long pairs (no U128 objects), and the steps value-return a Quot128Rem64 /
+// Quot64Rem128 (value classes in this repo). Long arithmetic wraps, matching Swift's
+// & operators.
 
 // --- Single-word reciprocal (M&G Alg. 3, GMP invert_limb) ---
 
@@ -28,9 +29,7 @@ package com.decimal128.kotlin.internal.primitive
  */
 fun vReciprocal_64_64_mg(d: Long): Long {
     val x = -d - 1L
-    val out = Quot128Rem64()
-    divlu(out, x, -1L, d)
-    return out.quotDw0
+    return divlu(x, -1L, d).quotDw0
 }
 
 // --- Two-word reciprocal (extends Alg. 3; GMP invert_pi1) ---
@@ -43,9 +42,7 @@ fun vReciprocal_64_64_mg(d: Long): Long {
  */
 fun vReciprocal_64_128_mg(d1: Long, d0: Long): Long {
     val x = -d1 - 1L
-    val out = Quot128Rem64()
-    divlu(out, x, -1L, d1)
-    var v = out.quotDw0 // invert_limb(d1)
+    var v = divlu(x, -1L, d1).quotDw0 // invert_limb(d1)
     var p = d1 * v + d0
     if (unsignedLT(p, d0)) {
         v -= 1L
@@ -76,11 +73,9 @@ fun vReciprocal_64_128_mg(d1: Long, d0: Long): Long {
  * (top bit set) using the precomputed reciprocal `v`. Requires `u1 < d`.
  * Returns the 64-bit quotient and the `< d` remainder. No hardware divide.
  */
-fun divRem_q64r64_128x64x64_v_mg(out: Quot128Rem64, u1: Long, u0: Long, d: Long, v: Long) {
-    // Fill-in form: fills the caller's Quot128Rem64 buffer with the 64-bit quotient
-    // (quotDw0) and the < d remainder (remDw0); quotDw1 is demanded 0 on entry and
-    // left 0.
-    verify("") { out.quotDw1 == 0L }
+fun divRem_q64r64_128x64x64_v_mg(u1: Long, u0: Long, d: Long, v: Long): Quot128Rem64 {
+    // Value-returned: the 64-bit quotient (quotDw0, quotDw1 = 0) and the < d
+    // remainder (remDw0).
     val pHi = umulHi_64_64x64(u1, v)
     val pLo = u1 * v
     // (q : q0) = v*u1 + (u1 : u0); then q += 1.
@@ -97,8 +92,7 @@ fun divRem_q64r64_128x64x64_v_mg(out: Quot128Rem64, u1: Long, u0: Long, d: Long,
         q += 1L
         r -= d
     } // still one short (rare)
-    out.quotDw0 = q
-    out.remDw0 = r
+    return Quot128Rem64(q, 0L, r)
 }
 
 // --- 3-by-2 word division (M&G Alg. 5, GMP udiv_qr_3by2) ---
@@ -109,8 +103,8 @@ fun divRem_q64r64_128x64x64_v_mg(out: Quot128Rem64, u1: Long, u0: Long, d: Long,
  * Returns the 64-bit quotient and the `< d` 128-bit remainder. No hardware divide.
  */
 fun divRem_q64r128_192x128x64_v_mg(
-    out: Quot64Rem128, n2: Long, n1: Long, n0: Long, d1: Long, d0: Long, v: Long
-) {
+    n2: Long, n1: Long, n0: Long, d1: Long, d0: Long, v: Long
+): Quot64Rem128 {
     val pHi = umulHi_64_64x64(n2, v)
     val pLo = n2 * v
     // (q : q0) = n2*v + (n2 : n1)
@@ -143,9 +137,7 @@ fun divRem_q64r128_192x128x64_v_mg(
         remHi = remHi - d1 - carryBitOf(remLo, d0)
         remLo = nLo
     }
-    out.quotDw0 = q
-    out.remDw0 = remLo
-    out.remDw1 = remHi
+    return Quot64Rem128(q, remLo, remHi)
 }
 
 // --- Divide-free reciprocals (M&G Alg. 2: a table seed and Newton steps) ---

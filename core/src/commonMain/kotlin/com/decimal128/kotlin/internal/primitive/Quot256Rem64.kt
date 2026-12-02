@@ -13,8 +13,8 @@ package com.decimal128.kotlin.internal.primitive
 // Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
 // return this struct by value; Java and Kotlin value-return an immutable
 // instance.
-class Quot256Rem64(
-    val quotDw0: Long, val quotDw1: Long, val quotDw2: Long, val quotDw3: Long, var remDw0: Long
+value class Quot256Rem64(
+    val quotDw0: Long, val quotDw1: Long, val quotDw2: Long, val quotDw3: Long, val remDw0: Long
 ) {
     constructor(quotient: U256, remDw0: Long) :
         this(quotient.dw0, quotient.dw1, quotient.dw2, quotient.dw3, remDw0)

@@ -15,19 +15,14 @@ package com.decimal128.kotlin.internal.primitive
 // Requires `dw < 2^64` and a `mu`/`denom` pair satisfying the contract
 // above (e.g. a tabulated `5^k` denominator); a wider dividend could need
 // more than one correction.
-fun divRem_q64r64_64x64x64_mu_barrettStep(out: Quot128Rem64, dw: Long, denom: Long, mu: Long) {
-    // Fill-in form (Section 6.4, JVM family): writes the 64-bit (q, r) into the
-    // caller's Quot128Rem64 buffer so callers can reuse one buffer across many
-    // steps. The quotient is 64-bit, so quotDw1 is left untouched and demanded to be
-    // 0 on entry (the runtime guard that replaces the retired Quot64Rem64's shape).
-    // Swift/C value-return a Quot64Rem64 instead.
-    verify("") { out.quotDw1 == 0L }
+fun divRem_q64r64_64x64x64_mu_barrettStep(dw: Long, denom: Long, mu: Long): Quot128Rem64 {
+    // Value-returned (this repo: Quot128Rem64 is a value class). The quotient is
+    // 64-bit, so quotDw1 is 0. Swift/C value-return a Quot64Rem64 instead.
     val qHat = umulHi_64_64x64(dw, mu)
     val rHat = dw - qHat * denom
     val underflow = unsignedLT(rHat, denom) // rHat - denom borrows iff rHat < denom
     val rMinusDenom = rHat - denom
     val q = qHat + (if (underflow) 0L else 1L)
     val r = if (underflow) rHat else rMinusDenom
-    out.quotDw0 = q
-    out.remDw0 = r
+    return Quot128Rem64(q, 0L, r)
 }

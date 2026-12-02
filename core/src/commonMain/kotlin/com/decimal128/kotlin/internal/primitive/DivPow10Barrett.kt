@@ -18,11 +18,9 @@ fun divPow10_q128r64_128_barrett(xDw0: Long, xDw1: Long, pow10: Int): Quot128Rem
     val loBits = xDw0 and ((1L shl pow10) - 1L)
     val xShifted = shr_128_128(xDw0, xDw1, pow10)
     val qr = barrett_128_pow5_q128r64(xShifted.dw0, xShifted.dw1, pow10)
-    // Output is the inner result with the remainder rescaled: quotient limbs
-    // pass through unchanged, so mutate remDw0 in place (read before write) and
-    // return the same aggregate instead of allocating a second one.
-    qr.remDw0 = (qr.remDw0 shl pow10) + loBits
-    return qr
+    // Output is the inner result with the remainder rescaled; quotient limbs
+    // pass through unchanged.
+    return Quot128Rem64(qr.quotDw0, qr.quotDw1, (qr.remDw0 shl pow10) + loBits)
 }
 
 // Computes x / 5^pow5 using Barrett reduction. Specialized by pow5 and
@@ -43,23 +41,18 @@ private fun barrett_128_32_mu_q128r64(xDw0: Long, xDw1: Long, denom: Long, mu: L
     val dwB = hi32_64(xDw0)
     val dwG = xDw1
 
-    val q = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(q, dwG, denom, mu)
+    var q = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = q.quotDw0
     val rG = q.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(q, (rG shl 32) or dwB, denom, mu)
+    q = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 32) or dwB, denom, mu)
     val qB = q.quotDw0
     val rB = q.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(q, (rB shl 32) or dwA, denom, mu)
+    q = divRem_q64r64_64x64x64_mu_barrettStep((rB shl 32) or dwA, denom, mu)
     val qA = q.quotDw0
     val rA = q.remDw0
 
-    // Assemble the 128-bit quotient into the same buffer: scratch for the 3
-    // steps (quotDw1 held 0, as each step demands) becomes the result.
-    q.quotDw0 = (qB shl 32) or qA
-    q.quotDw1 = qG
-    q.remDw0 = rA
-    return q
+    // Assemble the 128-bit quotient from the three 64-bit step quotients.
+    return Quot128Rem64((qB shl 32) or qA, qG, rA)
 }
 
 // Residue-classifying entries (D42): divide and classify the discarded
@@ -69,29 +62,18 @@ private fun barrett_128_32_mu_q128r64(xDw0: Long, xDw1: Long, denom: Long, mu: L
 // need.
 
 // `x / 10^pow10` (128-bit dividend): quotient + classified residue.
-fun divPow10_q128res_128_barrett(out: Quot256ResidueBuf, xDw0: Long, xDw1: Long, pow10: Int) {
-    // Fill-in form (Section 6.4): fills out with the quotient and classified residue
-    // (out.quotDw2/3 cleared to 0), so the div_256_pow10_q256res chunk loop reuses
-    // one buffer across chunks instead of allocating a Quot128Residue per chunk.
+fun divPow10_q128res_128_barrett(xDw0: Long, xDw1: Long, pow10: Int): Quot256Residue {
+    // Value-returned as a Quot256Residue (quotDw2/3 = 0), the shape the
+    // div_256_pow10_q256res chunk loop carries across chunks.
     val qr = divPow10_q128r64_128_barrett(xDw0, xDw1, pow10)
-    out.quotDw0 = qr.quotDw0
-    out.quotDw1 = qr.quotDw1
-    out.quotDw2 = 0
-    out.quotDw3 = 0
-    out.residue = residueFromRemainderPow10_64(qr.remDw0, pow10)
+    return Quot256Residue(qr.quotDw0, qr.quotDw1, 0L, 0L, residueFromRemainderPow10_64(qr.remDw0, pow10))
 }
 
 // `x / 10^pow10` (256-bit dividend): 256-bit quotient + classified residue.
-fun divPow10_q256res_256_barrett(out: Quot256ResidueBuf, xDw0: Long, xDw1: Long, xDw2: Long, xDw3: Long, pow10: Int) {
-    // Fill-in form (Section 6.4): fills out with the 256-bit quotient and classified
-    // residue, so the div_256_pow10_q256res chunk loop reuses one buffer across
-    // chunks instead of allocating a Quot256Residue per chunk.
+fun divPow10_q256res_256_barrett(xDw0: Long, xDw1: Long, xDw2: Long, xDw3: Long, pow10: Int): Quot256Residue {
+    // Value-returned: the 256-bit quotient and the classified residue.
     val qr = divPow10_q256r64_256_barrett(xDw0, xDw1, xDw2, xDw3, pow10)
-    out.quotDw0 = qr.quotDw0
-    out.quotDw1 = qr.quotDw1
-    out.quotDw2 = qr.quotDw2
-    out.quotDw3 = qr.quotDw3
-    out.residue = residueFromRemainderPow10_64(qr.remDw0, pow10)
+    return Quot256Residue(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, residueFromRemainderPow10_64(qr.remDw0, pow10))
 }
 
 // Computes `x / 10^pow10` (256-bit dividend) and returns the exact remainder.
@@ -103,11 +85,9 @@ fun divPow10_q256r64_256_barrett(xDw0: Long, xDw1: Long, xDw2: Long, xDw3: Long,
     val loBits = xDw0 and ((1L shl pow10) - 1)
     val xShifted = shr_256_256(xDw0, xDw1, xDw2, xDw3, pow10)
     val qr = barrett_256_pow5_q256r64(xShifted, pow10)
-    // Output is the inner result with the remainder rescaled: quotient limbs
-    // pass through unchanged, so mutate remDw0 in place (read before write) and
-    // return the same aggregate instead of allocating a second one.
-    qr.remDw0 = (qr.remDw0 shl pow10) + loBits
-    return qr
+    // Output is the inner result with the remainder rescaled; quotient limbs
+    // pass through unchanged.
+    return Quot256Rem64(qr.quotDw0, qr.quotDw1, qr.quotDw2, qr.quotDw3, (qr.remDw0 shl pow10) + loBits)
 }
 
 // Computes x / 5^pow5 using Barrett reduction. Specialized by pow5 and dividend
@@ -149,8 +129,7 @@ private fun barrett_256_pow5_q256r64(x: U256, pow5: Int): Quot256Rem64 {
 // Kernel: 64-bit dividend.
 
 private fun barrett_64_64_mu_q256r64(dw0: Long, denom: Long, mu: Long): Quot256Rem64 {
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dw0, denom, mu)
+    val step = divRem_q64r64_64x64x64_mu_barrettStep(dw0, denom, mu)
     val q0 = step.quotDw0
     val rA = step.remDw0
     return Quot256Rem64(q0, 0L, 0L, 0L, rA)
@@ -171,20 +150,19 @@ private fun barrett_192_32_mu_q256r64(x: U256, denom: Long, mu: Long): Quot256Re
     val dwD = hi32_64(x.dw1)
     val dwG = x.dw2
 
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dwG, denom, mu)
+    var step = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = step.quotDw0
     val rG = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rG shl 32) or dwD, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 32) or dwD, denom, mu)
     val qD = step.quotDw0
     val rD = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rD shl 32) or dwC, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rD shl 32) or dwC, denom, mu)
     val qC = step.quotDw0
     val rC = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rC shl 32) or dwB, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rC shl 32) or dwB, denom, mu)
     val qB = step.quotDw0
     val rB = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rB shl 32) or dwA, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rB shl 32) or dwA, denom, mu)
     val qA = step.quotDw0
     val rA = step.remDw0
 
@@ -203,26 +181,25 @@ private fun barrett_256_32_mu_q256r64(x: U256, denom: Long, mu: Long): Quot256Re
     val dwF = hi32_64(x.dw2)
     val dwG = x.dw3
 
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dwG, denom, mu)
+    var step = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = step.quotDw0
     val rG = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rG shl 32) or dwF, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 32) or dwF, denom, mu)
     val qF = step.quotDw0
     val rF = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rF shl 32) or dwE, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rF shl 32) or dwE, denom, mu)
     val qE = step.quotDw0
     val rE = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rE shl 32) or dwD, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rE shl 32) or dwD, denom, mu)
     val qD = step.quotDw0
     val rD = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rD shl 32) or dwC, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rD shl 32) or dwC, denom, mu)
     val qC = step.quotDw0
     val rC = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rC shl 32) or dwB, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rC shl 32) or dwB, denom, mu)
     val qB = step.quotDw0
     val rB = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rB shl 32) or dwA, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rB shl 32) or dwA, denom, mu)
     val qA = step.quotDw0
     val rA = step.remDw0
 
@@ -239,11 +216,10 @@ private fun barrett_118_54_mu_q256r64(x: U256, denom: Long, mu: Long): Quot256Re
     val dwA = x.dw0 and MASK54L
     val dwG = (x.dw1 shl 10) or ushr_64_64(x.dw0, 54)
 
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dwG, denom, mu)
+    var step = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = step.quotDw0
     val rG = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rG shl 54) or dwA, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 54) or dwA, denom, mu)
     val qA = step.quotDw0
     val rA = step.remDw0
 
@@ -257,14 +233,13 @@ private fun barrett_172_54_mu_q256r64(x: U256, denom: Long, mu: Long): Quot256Re
     val dwB = ((x.dw1 shl 10) or ushr_64_64(x.dw0, 54)) and MASK54L
     val dwG = (x.dw2 shl 20) or ushr_64_64(x.dw1, 44)
 
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dwG, denom, mu)
+    var step = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = step.quotDw0
     val rG = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rG shl 54) or dwB, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 54) or dwB, denom, mu)
     val qB = step.quotDw0
     val rB = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rB shl 54) or dwA, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rB shl 54) or dwA, denom, mu)
     val qA = step.quotDw0
     val rA = step.remDw0
 
@@ -280,17 +255,16 @@ private fun barrett_226_54_mu_q256r64(x: U256, denom: Long, mu: Long): Quot256Re
     val dwC = ((x.dw2 shl 20) or ushr_64_64(x.dw1, 44)) and MASK54L
     val dwG = (x.dw3 shl 30) or ushr_64_64(x.dw2, 34)
 
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dwG, denom, mu)
+    var step = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = step.quotDw0
     val rG = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rG shl 54) or dwC, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 54) or dwC, denom, mu)
     val qC = step.quotDw0
     val rC = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rC shl 54) or dwB, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rC shl 54) or dwB, denom, mu)
     val qB = step.quotDw0
     val rB = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rB shl 54) or dwA, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rB shl 54) or dwA, denom, mu)
     val qA = step.quotDw0
     val rA = step.remDw0
 
@@ -308,20 +282,19 @@ private fun barrett_256_54_mu_q256r64(x: U256, denom: Long, mu: Long): Quot256Re
     val dwD = ((x.dw3 shl 30) or ushr_64_64(x.dw2, 34)) and MASK54L
     val dwG = ushr_64_64(x.dw3, 24)
 
-    val step = Quot128Rem64()
-    divRem_q64r64_64x64x64_mu_barrettStep(step, dwG, denom, mu)
+    var step = divRem_q64r64_64x64x64_mu_barrettStep(dwG, denom, mu)
     val qG = step.quotDw0
     val rG = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rG shl 54) or dwD, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rG shl 54) or dwD, denom, mu)
     val qD = step.quotDw0
     val rD = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rD shl 54) or dwC, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rD shl 54) or dwC, denom, mu)
     val qC = step.quotDw0
     val rC = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rC shl 54) or dwB, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rC shl 54) or dwB, denom, mu)
     val qB = step.quotDw0
     val rB = step.remDw0
-    divRem_q64r64_64x64x64_mu_barrettStep(step, (rB shl 54) or dwA, denom, mu)
+    step = divRem_q64r64_64x64x64_mu_barrettStep((rB shl 54) or dwA, denom, mu)
     val qA = step.quotDw0
     val rA = step.remDw0
 

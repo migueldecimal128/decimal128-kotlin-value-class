@@ -14,8 +14,7 @@ package com.decimal128.kotlin.internal.primitive
 // platform-local spellings.
 //
 // Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
-// return this struct by value; Java and Kotlin fill a caller-supplied mutable
-// instance (fill-in, PrimitiveLayer.md Section 6.4).
-class Quot64Rem128(var quotDw0: Long, var remDw0: Long, var remDw1: Long) {
-    constructor() : this(0L, 0L, 0L)
-}
+// return this struct by value; decimal128-kotlin fills a caller-supplied mutable
+// instance (fill-in, PrimitiveLayer.md Section 6.4). This repo: a value class,
+// value-returned.
+value class Quot64Rem128(val quotDw0: Long, val remDw0: Long, val remDw1: Long)

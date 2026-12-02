@@ -60,7 +60,9 @@ internal fun d128_mortgagePayment_tte(principal: Decimal128, periodicRate: Decim
     return d128_divide_tte(num, denom)
 }
 
-internal value class AmortizationRow(
+// Not a value class in this repo: 13 slots, over the 6-slot register-return limit
+// (workorder KotlinValueClassWorkOrder.md §12.4).
+internal data class AmortizationRow(
     val period: Int,
     val payment: Decimal128,
     val interest: Decimal128,

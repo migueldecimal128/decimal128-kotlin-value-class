@@ -27,7 +27,9 @@ import kotlin.math.sqrt
 // its own, U320Sqrt). It scales the coefficient into a 75-76 digit integer R whose
 // exact floor root is 38 digits, then rounds from the exact remainder.
 
-internal value class SqrtFloor(val resultQExp: Int, val s: U256, val residue: Int)
+// Not a value class in this repo: 7 slots, over the 6-slot register-return limit
+// (workorder KotlinValueClassWorkOrder.md §12.4).
+internal class SqrtFloor(val resultQExp: Int, val s: U256, val residue: Int)
 
 internal fun sqrtFloorScaled(coeff: U128, qExp: Int, digitLen: Int): SqrtFloor {
     var scaleUp = 76 - digitLen

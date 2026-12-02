@@ -15,12 +15,8 @@ fun divRem_q128r64_128x64(xDw0: Long, xDw1: Long, y: Long): Quot128Rem64 {
     demand("division by zero", y != 0L)
     val q1 = udiv_64_64x64(xDw1, y)
     val r1 = xDw1 - q1 * y // xDw1 % y via mul-back; reuses q1 (HotSpot does not fuse udiv/urem)
-    val lo = Quot128Rem64()
-    divlu(lo, r1, xDw0, y) // r1 < y, quotient fits 64
-    // divlu filled lo with (quotDw0, 0, remDw0); promote it to the 128-bit
-    // result in place by setting the high quotient limb -- reuse the buffer.
-    lo.quotDw1 = q1
-    return lo
+    val lo = divlu(r1, xDw0, y) // r1 < y, quotient fits 64
+    return Quot128Rem64(lo.quotDw0, q1, lo.remDw0)
 }
 
 /**
@@ -31,7 +27,6 @@ fun divRem_q128r64_128x64(xDw0: Long, xDw1: Long, y: Long): Quot128Rem64 {
  */
 fun divRem_q128r64_192x64(xDw0: Long, xDw1: Long, xDw2: Long, y: Long): Quot128Rem64 {
     verify("quotient exceeds 128 bits") { xDw2.toULong() < y.toULong() }
-    val out = Quot128Rem64()
     val shift = y.countLeadingZeroBits()
     val dn = y shl shift
     val v = vReciprocal_64_64_mg(dn)
@@ -43,12 +38,9 @@ fun divRem_q128r64_192x64(xDw0: Long, xDw1: Long, xDw2: Long, y: Long): Quot128R
         u1 = (xDw1 shl shift) or (xDw0 ushr (64 - shift))
         u0 = xDw0 shl shift
     }
-    divRem_q64r64_128x64x64_v_mg(out, u2, u1, dn, v)
-    val q1 = out.quotDw0
-    divRem_q64r64_128x64x64_v_mg(out, out.remDw0, u0, dn, v)
-    out.quotDw1 = q1
-    out.remDw0 = out.remDw0 ushr shift
-    return out
+    val hi = divRem_q64r64_128x64x64_v_mg(u2, u1, dn, v)
+    val lo = divRem_q64r64_128x64x64_v_mg(hi.remDw0, u0, dn, v)
+    return Quot128Rem64(lo.quotDw0, hi.quotDw0, lo.remDw0 ushr shift)
 }
 
 /**
@@ -86,8 +78,7 @@ private fun divHiDivisor(x0: Long, x1: Long, y0: Long, y1: Long): Quot128Rem128 
         xN1 = (x1 shl s) or (x0 ushr (64 - s))
     }
 
-    val est = Quot128Rem64()
-    divlu(est, xN2, xN1, yN1)
+    val est = divlu(xN2, xN1, yN1)
     var qhat = est.quotDw0
 
     val h0 = umulHi_64_64x64(qhat, yN0)
@@ -124,8 +115,7 @@ private fun divHiDivisor(x0: Long, x1: Long, y0: Long, y1: Long): Quot128Rem128 
 
 // (u1:u0) / v with u1 < v (quotient fits 64). Knuth Algorithm D, two 32-bit
 // digits (Hacker's Delight divlu). Shared interior helper (Section 3.4).
-internal fun divlu(out: Quot128Rem64, u1: Long, u0: Long, v: Long) {
-    verify("") { out.quotDw1 == 0L }
+internal fun divlu(u1: Long, u0: Long, v: Long): Quot128Rem64 {
     val b = 1L shl 32
     val s = clz_int_64(v)
     val vN = v shl s
@@ -159,6 +149,5 @@ internal fun divlu(out: Quot128Rem64, u1: Long, u0: Long, v: Long) {
 
     val rem = (un21 * b + un0 - q0 * vN) ushr s
     val q = q1 * b + q0
-    out.quotDw0 = q
-    out.remDw0 = rem
+    return Quot128Rem64(q, 0L, rem)
 }

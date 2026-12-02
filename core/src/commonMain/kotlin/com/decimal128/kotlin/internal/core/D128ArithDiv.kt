@@ -214,12 +214,10 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
         val s = b.countLeadingZeroBits()
         val dn = b shl s
         val v = vReciprocal_64_64_mgNewton(dn)
-        val st = Quot128Rem64(0L, 0L, 0L)
-        divRem_q64r64_128x64x64_v_mg(st, (n2 shl s) or shr64(n1, 64 - s), (n1 shl s) or shr64(n0, 64 - s), dn, v)
+        var st = divRem_q64r64_128x64x64_v_mg((n2 shl s) or shr64(n1, 64 - s), (n1 shl s) or shr64(n0, 64 - s), dn, v)
         q1 = st.quotDw0
         val r = st.remDw0
-        st.quotDw0 = 0L
-        divRem_q64r64_128x64x64_v_mg(st, r, n0 shl s, dn, v)
+        st = divRem_q64r64_128x64x64_v_mg(r, n0 shl s, dn, v)
         q0 = st.quotDw0
         rem = st.remDw0 ushr s
     }
@@ -349,11 +347,10 @@ internal fun divideSlow_tte(x: Decimal128, y: Decimal128): Decimal128 {
     val v1 = (yhi shl s) or (b ushr rs)
     val v0 = b shl s
     val vv = vReciprocal_64_128_mgNewton(v1, v0)
-    val st = Quot64Rem128(0L, 0L, 0L)
-    divRem_q64r128_192x128x64_v_mg(st, (n3 shl s) or (n2 ushr rs), (n2 shl s) or (n1 ushr rs),
+    var st = divRem_q64r128_192x128x64_v_mg((n3 shl s) or (n2 ushr rs), (n2 shl s) or (n1 ushr rs),
         (n1 shl s) or (n0 ushr rs), v1, v0, vv)
     var q1 = st.quotDw0
-    divRem_q64r128_192x128x64_v_mg(st, st.remDw1, st.remDw0, n0 shl s, v1, v0, vv)
+    st = divRem_q64r128_192x128x64_v_mg(st.remDw1, st.remDw0, n0 shl s, v1, v0, vv)
     var q0 = st.quotDw0
     val r0 = st.remDw0
     val r1 = st.remDw1

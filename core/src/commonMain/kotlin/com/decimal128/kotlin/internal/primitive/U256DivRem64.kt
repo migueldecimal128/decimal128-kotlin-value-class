@@ -73,17 +73,16 @@ private fun divRem256by64(xDw0: Long, xDw1: Long, xDw2: Long, xDw3: Long, y: Lon
 
     // One DIV2BY1 per quotient limb, high to low; running remainder starts at the
     // top normalized limb (< dn) and stays < dn after each step.
-    val step = Quot128Rem64()
-    divRem_q64r64_128x64x64_v_mg(step, u4, u3, dn, v)
+    var step = divRem_q64r64_128x64x64_v_mg(u4, u3, dn, v)
     val q3 = step.quotDw0
     var r = step.remDw0
-    divRem_q64r64_128x64x64_v_mg(step, r, u2, dn, v)
+    step = divRem_q64r64_128x64x64_v_mg(r, u2, dn, v)
     val q2 = step.quotDw0
     r = step.remDw0
-    divRem_q64r64_128x64x64_v_mg(step, r, u1, dn, v)
+    step = divRem_q64r64_128x64x64_v_mg(r, u1, dn, v)
     val q1 = step.quotDw0
     r = step.remDw0
-    divRem_q64r64_128x64x64_v_mg(step, r, u0, dn, v)
+    step = divRem_q64r64_128x64x64_v_mg(r, u0, dn, v)
     val q0 = step.quotDw0
     r = step.remDw0
 

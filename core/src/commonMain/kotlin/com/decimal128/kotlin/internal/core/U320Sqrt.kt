@@ -24,7 +24,9 @@ import com.decimal128.kotlin.internal.primitive.verify
 // sqrtFloorScaled, which d128_sqrt keeps using unchanged). Scales the coefficient
 // into a 95-96 digit integer R whose exact floor root is 48 digits, then
 // classifies the exact remainder. The root is the Newton isqrt_320 kernel.
-internal value class SqrtFloor48(val resultQExp: Int, val s: U320, val residue: Int)
+// Not a value class in this repo: 8 slots, over the 6-slot register-return limit
+// (workorder KotlinValueClassWorkOrder.md §12.4).
+internal class SqrtFloor48(val resultQExp: Int, val s: U320, val residue: Int)
 
 // Scales the coefficient into a 95-96 digit integer R whose exact floor root
 // has 48 digits, then classifies the exact remainder. The root is the Newton

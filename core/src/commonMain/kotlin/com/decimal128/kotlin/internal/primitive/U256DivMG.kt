@@ -12,8 +12,8 @@ package com.decimal128.kotlin.internal.primitive
 //     loop.
 // Do NOT collapse the hot path into the loop.
 //
-// In Kotlin: the 128-bit intermediates are synthesized from Longs; the DIV3BY2 steps fill
-// one reused Quot64Rem128 buffer, so a divide allocates no per-step garbage.
+// In Kotlin: the 128-bit intermediates are synthesized from Longs; each DIV3BY2 step
+// value-returns a Quot64Rem128 (a value class in this repo).
 
 // M&G 256/128 division for the Decimal128 divide: x > 2^128, y > 2^64,
 // quotient <= 2^128 (divide contract). One reciprocal build + two DIV3BY2 steps.
@@ -35,12 +35,11 @@ fun div_256_128_q128r128_mg(x: U256, y: U128): Quot128Rem128 {
     // Running remainder = top 128 bits of the normalized dividend; < d (qh == 0).
     verify("quotient exceeds 128 bits (qh)") { cmp_int_128x128(u2, u3, d0, d1) < 0 }
 
-    val buf = Quot64Rem128()
-    divRem_q64r128_192x128x64_v_mg(buf, u3, u2, u1, d1, d0, v)
+    var buf = divRem_q64r128_192x128x64_v_mg(u3, u2, u1, d1, d0, v)
     val qHi = buf.quotDw0
     var remLo = buf.remDw0
     var remHi = buf.remDw1
-    divRem_q64r128_192x128x64_v_mg(buf, remHi, remLo, u0, d1, d0, v)
+    buf = divRem_q64r128_192x128x64_v_mg(remHi, remLo, u0, d1, d0, v)
     val qLo = buf.quotDw0
     remLo = buf.remDw0
     remHi = buf.remDw1
@@ -83,16 +82,15 @@ fun div_256_128_q256r128_mg(x: U256, y: U128): Quot256Rem128 {
         qh = 0L
     }
 
-    val buf = Quot64Rem128()
-    divRem_q64r128_192x128x64_v_mg(buf, remHi, remLo, u2, d1, d0, v)
+    var buf = divRem_q64r128_192x128x64_v_mg(remHi, remLo, u2, d1, d0, v)
     val q2 = buf.quotDw0
     remLo = buf.remDw0
     remHi = buf.remDw1
-    divRem_q64r128_192x128x64_v_mg(buf, remHi, remLo, u1, d1, d0, v)
+    buf = divRem_q64r128_192x128x64_v_mg(remHi, remLo, u1, d1, d0, v)
     val q1 = buf.quotDw0
     remLo = buf.remDw0
     remHi = buf.remDw1
-    divRem_q64r128_192x128x64_v_mg(buf, remHi, remLo, u0, d1, d0, v)
+    buf = divRem_q64r128_192x128x64_v_mg(remHi, remLo, u0, d1, d0, v)
     val q0 = buf.quotDw0
     remLo = buf.remDw0
     remHi = buf.remDw1

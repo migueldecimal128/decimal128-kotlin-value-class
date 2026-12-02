@@ -30,8 +30,7 @@ class TestReciprocalDivMG {
     /// One DIV3BY2 step on (n2:n1:n0) / (d1:d0), (n2:n1) < (d1:d0), d1's top bit set.
     private fun check(n2: Long, n1: Long, n0: Long, d1: Long, d0: Long) {
         val v = vReciprocal_64_128_mg(d1, d0)
-        val s = Quot64Rem128()
-        divRem_q64r128_192x128x64_v_mg(s, n2, n1, n0, d1, d0, v)
+        val s = divRem_q64r128_192x128x64_v_mg(n2, n1, n0, d1, d0, v)
         val num = (big(n2, n1) shl 64) + u(n0)
         val d = big(d1, d0)
         val at = " n=${n2.toULong()}:${n1.toULong()}:${n0.toULong()} d=${d1.toULong()}:${d0.toULong()}"

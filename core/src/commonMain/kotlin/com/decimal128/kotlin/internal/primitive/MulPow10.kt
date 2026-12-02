@@ -11,14 +11,8 @@ package com.decimal128.kotlin.internal.primitive
 // In Kotlin: the D4 fused forms are omitted (D25).
 
 // Returns the low 128 bits of `x * 10^pow10` (wrapping).
-fun mulPow10_128_128(out: U128, xDw0: Long, xDw1: Long, pow10: Int) {
-    mul_128_128x128(out, xDw0, xDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10))
-}
-
 fun mulPow10_128_128(xDw0: Long, xDw1: Long, pow10: Int): U128 {
-    val out = U128()
-    mulPow10_128_128(out, xDw0, xDw1, pow10)
-    return out
+    return mul_128_128x128(xDw0, xDw1, pow10_128_dw0(pow10), pow10_128_dw1(pow10))
 }
 
 /**

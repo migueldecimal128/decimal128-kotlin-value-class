@@ -39,18 +39,18 @@ import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 // pow10_4. The kernels write the product out (umulHi_64_64x64 for the high word);
 // carry / borrow / borrow128 are the carry of a + b (or a + b + 1) and the borrow of
 // a - b or of a 128-bit subtraction; pow10w(t, i) is word i of pow10_4(t); and
-// divRemPow10_recip128 / divRemPow10_256 fill a caller's TteWords buffer, out.
+// divRemPow10_recip128 / divRemPow10_256 return a TteWords (a value class in this repo).
 // shl64 / shr64 give 0 for a shift by 64, as Go's shifts do (Kotlin's mask the count).
 
-/** The quotient and remainder words of a division by 10^j (a fill-in buffer). */
-internal class TteWords {
-    var q0 = 0L
-    var q1 = 0L
-    var r0 = 0L
-    var r1 = 0L
-    var r2 = 0L
-    var r3 = 0L
-}
+/** The quotient and remainder words of a division by 10^j (a value class: 6 slots). */
+internal value class TteWords(
+    val q0: Long,
+    val q1: Long,
+    val r0: Long,
+    val r1: Long,
+    val r2: Long,
+    val r3: Long,
+)
 
 /** 1 when a sum s = a + b (mod 2^64) carried out of a. */
 internal fun carry(s: Long, a: Long): Long {
@@ -127,7 +127,7 @@ internal fun digitLen_u256(p0: Long, p1: Long, p2: Long, p3: Long): Int {
 
 /** divRemPow10_recip128 returns (hi:lo) / 10^j and its remainder, for j in [1, 34] and a
  *  quotient below 2^120, by the reciprocal above and one correction. */
-internal fun divRemPow10_recip128(out: TteWords, lo: Long, hi: Long, j: Int) {
+internal fun divRemPow10_recip128(lo: Long, hi: Long, j: Int): TteWords {
     val d0 = p10lo(j)
     val d1 = p10hi(j)
     val s = recip10_128_s(j and 63)
@@ -171,16 +171,14 @@ internal fun divRemPow10_recip128(out: TteWords, lo: Long, hi: Long, j: Int) {
     q0 = t
     val s0 = d0 and -ge
     val s1 = d1 and -ge
-    out.q0 = q0
-    out.q1 = q1
-    out.r0 = r0 - s0
-    out.r1 = r1 - s1 - borrow(r0, s0)
+    // Two-word remainder: r2 and r3 are 0.
+    return TteWords(q0, q1, r0 - s0, r1 - s1 - borrow(r0, s0), 0L, 0L)
 }
 
 /** divRemPow10_256 returns (p3:p2:p1:p0) / 10^j and the remainder, for j in [1, 76] and a
  *  quotient below 2^120: the reciprocal above, with the divisor and the remainder in four
  *  words, and one correction. */
-internal fun divRemPow10_256(out: TteWords, p0: Long, p1: Long, p2: Long, p3: Long, j: Int) {
+internal fun divRemPow10_256(p0: Long, p1: Long, p2: Long, p3: Long, j: Int): TteWords {
     val d0 = pow10w(j, 0)
     val d1 = pow10w(j, 1)
     val d2 = pow10w(j, 2)
@@ -270,14 +268,11 @@ internal fun divRemPow10_256(out: TteWords, p0: Long, p1: Long, p2: Long, p3: Lo
     val s2 = d2 and mask
     val s3 = d3 and mask
     b = borrow(r0, s0)
-    out.r0 = r0 - s0
+    val n0 = r0 - s0
     val n1 = r1 - s1 - b
     b = borrow(r1, s1) or borrow(r1 - s1, b)
     val n2 = r2 - s2 - b
     b = borrow(r2, s2) or borrow(r2 - s2, b)
-    out.r3 = r3 - s3 - b
-    out.r1 = n1
-    out.r2 = n2
-    out.q0 = q0
-    out.q1 = q1
+    val n3 = r3 - s3 - b
+    return TteWords(q0, q1, n0, n1, n2, n3)
 }

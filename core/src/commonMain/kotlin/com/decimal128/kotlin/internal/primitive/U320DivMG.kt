@@ -58,11 +58,10 @@ fun divRem_320_160_mg(
     if (yLimbs == 1) {
         val dd = d[0]
         val v = vReciprocal_64_64_mg(dd)
-        val s = Quot128Rem64()
         var r = 0L
         var i = 5
         while (i >= 0) {
-            divRem_q64r64_128x64x64_v_mg(s, r, u[i], dd, v)
+            val s = divRem_q64r64_128x64x64_v_mg(r, u[i], dd, v)
             q[i] = s.quotDw0
             r = s.remDw0
             i -= 1
@@ -74,7 +73,6 @@ fun divRem_320_160_mg(
     val d1 = d[n - 1]
     val d0 = d[n - 2]
     val v = vReciprocal_64_128_mg(d1, d0)
-    val s = Quot64Rem128()
 
     var j = 6 - n
     while (j >= 0) {                 // quotient limbs q[0 .. 6-n]
@@ -101,7 +99,7 @@ fun divRem_320_160_mg(
             val top = u[j + n]
             verify("") { top == 0L }
         } else {
-            divRem_q64r128_192x128x64_v_mg(s, n2, n1, u[j + n - 2], d1, d0, v)
+            val s = divRem_q64r128_192x128x64_v_mg(n2, n1, u[j + n - 2], d1, d0, v)
             qj = s.quotDw0
             var r0 = s.remDw0
             var r1 = s.remDw1

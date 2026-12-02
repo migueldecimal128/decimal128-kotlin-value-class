@@ -49,7 +49,9 @@ private value class D128ParseResult(val status: Int, val value: Decimal128) {
     }
 }
 
-private value class FiniteParseResult(
+// Not a value class in this repo: 7 slots, over the 6-slot register-return limit
+// (workorder KotlinValueClassWorkOrder.md §12.4).
+private class FiniteParseResult(
     val status: Int, val sign: Boolean, val qExp: Int, val coeff: U128, val residue: Int
 ) {
     companion object {
@@ -311,13 +313,12 @@ private fun parseNanText(sign: Boolean, chFirst: Int, txt: Txt): D128ParseResult
         // unchanged: a bare payload runs to end of input
         return D128ParseResult.failure(FAILURE_PARSING_NAN)
     }
-    val payload = U128()
+    val payload: U128
     if (first19accumulator == 0L) {
-        payload.dw0 = accumulator
-        payload.dw1 = 0L
+        payload = U128(accumulator, 0L)
     } else {
-        mulPow10_128_128(payload, first19accumulator, 0L, remainingDigitCount)
-        add_128_128x128(payload, payload.dw0, payload.dw1, accumulator, 0L)
+        val scaled = mulPow10_128_128(first19accumulator, 0L, remainingDigitCount)
+        payload = add_128_128x128(scaled.dw0, scaled.dw1, accumulator, 0L)
     }
     return D128ParseResult.success(d128_nan_64x64(sign, hasS, payload.dw0, payload.dw1))
 }
@@ -434,13 +435,12 @@ private fun parseFiniteValueText(sign: Boolean, chFirst: Int, txt: Txt, maxDigit
     val signedExp = if (expSign) -exp else exp
     val qExp = signedExp - fractionalDigitCount + maxOf(0, significantDigitCount - maxDigitLen)
 
-    val coeff = U128()
+    val coeff: U128
     if (first19accumulator == 0L) {
-        coeff.dw0 = accumulator
-        coeff.dw1 = 0L
+        coeff = U128(accumulator, 0L)
     } else {
-        mulPow10_128_128(coeff, first19accumulator, 0L, remainingDigitCount)
-        add_128_128x128(coeff, coeff.dw0, coeff.dw1, accumulator, 0L)
+        val scaled = mulPow10_128_128(first19accumulator, 0L, remainingDigitCount)
+        coeff = add_128_128x128(scaled.dw0, scaled.dw1, accumulator, 0L)
     }
 
     return FiniteParseResult(SUCCESS, sign, qExp, coeff, residue)

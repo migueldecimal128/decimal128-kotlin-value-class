@@ -19,7 +19,6 @@ import com.decimal128.kotlin.internal.primitive.impossible
 import com.decimal128.kotlin.internal.primitive.verify
 import com.decimal128.kotlin.internal.primitive.Quot128Residue
 import com.decimal128.kotlin.internal.primitive.Quot256Residue
-import com.decimal128.kotlin.internal.primitive.Quot256ResidueBuf
 import com.decimal128.kotlin.internal.primitive.U128
 import com.decimal128.kotlin.internal.primitive.U256
 
@@ -95,24 +94,19 @@ internal fun div_256_pow10_checked_q256res(x: U256, pow10: Int): Quot256Residue 
 internal fun div_256_pow10_q256res(x: U256, pow10: Int): Quot256Residue {
     var pow10Remaining = pow10
     var totalResidue = RESIDUE_EXACT
-    // One reused fill-in buffer carries the running quotient + per-chunk residue
-    // across the 1-6 Barrett chunks, so the loop allocates a single buffer instead
-    // of a Quot256Residue and a U256 per chunk (§6.4).
-    val buf = Quot256ResidueBuf()
-    buf.quotDw0 = x.dw0
-    buf.quotDw1 = x.dw1
-    buf.quotDw2 = x.dw2
-    buf.quotDw3 = x.dw3
+    // The running quotient + per-chunk residue across the 1-6 Barrett chunks, as a
+    // value (Quot256Residue is a value class in this repo).
+    var buf = Quot256Residue(x.dw0, x.dw1, x.dw2, x.dw3, RESIDUE_EXACT)
     while (pow10Remaining > 0 && !isZero_bool_128(buf.quotDw2, buf.quotDw3)) {
         val chunk = minOf(pow10Remaining, BARRETT_POW10_MAX)
-        divPow10_q256res_256_barrett(buf, buf.quotDw0, buf.quotDw1, buf.quotDw2, buf.quotDw3, chunk)
+        buf = divPow10_q256res_256_barrett(buf.quotDw0, buf.quotDw1, buf.quotDw2, buf.quotDw3, chunk)
         totalResidue = residueMerge(buf.residue, totalResidue)
         pow10Remaining -= chunk
     }
     while (pow10Remaining > 0) {
         verify("") { isZero_bool_128(buf.quotDw2, buf.quotDw3) }
         val chunk = minOf(pow10Remaining, BARRETT_POW10_MAX)
-        divPow10_q128res_128_barrett(buf, buf.quotDw0, buf.quotDw1, chunk)
+        buf = divPow10_q128res_128_barrett(buf.quotDw0, buf.quotDw1, chunk)
         totalResidue = residueMerge(buf.residue, totalResidue)
         pow10Remaining -= chunk
     }

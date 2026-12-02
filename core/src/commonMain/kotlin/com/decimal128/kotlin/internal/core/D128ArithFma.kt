@@ -121,7 +121,7 @@ internal fun d128_fma_tte(x: Decimal128, y: Decimal128, a: Decimal128): Decimal1
     var s3 = 0L
     var exp: Int
     var sign: Long
-    val w = TteWords()
+    var w: TteWords
     if ((ep >= ea && dp + ep - ea <= 76) || (ea > ep && da + ea - ep <= 76)) {
         // Exact alignment: m * 10^G at n's exponent, then +- n.
         val pFirst = ep >= ea
@@ -215,7 +215,7 @@ internal fun d128_fma_tte(x: Decimal128, y: Decimal128, a: Decimal128): Decimal1
             s2 = t + c
             c = cb or carry(s2, t)
             s3 = s3 + h3 + c
-            divRemPow10_256(w, s0, s1, s2, s3, j)
+            w = divRemPow10_256(s0, s1, s2, s3, j)
             s0 = w.q0
             s1 = w.q1
             s2 = 0L // the quotient is below 10^34 + 1
@@ -266,7 +266,7 @@ internal fun d128_fma_tte(x: Decimal128, y: Decimal128, a: Decimal128): Decimal1
             val u2 = t + c
             c = cb or carry(u2, t)
             val u3 = p3 + h3 + c
-            divRemPow10_256(w, u0, u1, u2, u3, dd)
+            w = divRemPow10_256(u0, u1, u2, u3, dd)
             q0 = w.q0
             q1 = w.q1
             rbZero = (w.r0 or w.r1 or w.r2 or w.r3) == 0L
@@ -290,7 +290,7 @@ internal fun d128_fma_tte(x: Decimal128, y: Decimal128, a: Decimal128): Decimal1
                     s0 = s0 - 1L
                 }
                 val sticky = dd > 76 || !rbHalf
-                divRemPow10_recip128(w, s0, s1, 1)
+                w = divRemPow10_recip128(s0, s1, 1)
                 s0 = w.q0
                 s1 = w.q1
                 val u = w.r0

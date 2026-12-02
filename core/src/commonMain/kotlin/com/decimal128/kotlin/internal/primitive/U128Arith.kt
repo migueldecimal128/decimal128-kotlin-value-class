@@ -12,43 +12,22 @@ package com.decimal128.kotlin.internal.primitive
 // the two signed Long limbs with the unsigned idioms of PrimitiveLayer.md Section 6.2;
 // Long +/-/* wrap.
 
-fun add_128_128x128(out: U128, xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long) {
+fun add_128_128x128(xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long): U128 {
     val lo = xDw0 + yDw0
     val hi = xDw1 + yDw1 + carryBitOf(lo, xDw0)
-    out.dw0 = lo
-    out.dw1 = hi
-}
-
-fun add_128_128x128(xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long): U128 {
-    val out = U128()
-    add_128_128x128(out, xDw0, xDw1, yDw0, yDw1)
-    return out
-}
-
-fun sub_128_128x128(out: U128, xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long) {
-    val lo = xDw0 - yDw0
-    val hi = xDw1 - yDw1 - carryBitOf(xDw0, yDw0)
-    out.dw0 = lo
-    out.dw1 = hi
+    return U128(lo, hi)
 }
 
 fun sub_128_128x128(xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long): U128 {
-    val out = U128()
-    sub_128_128x128(out, xDw0, xDw1, yDw0, yDw1)
-    return out
-}
-
-fun mul_128_128x128(out: U128, xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long) {
-    val lo = xDw0 * yDw0
-    val hi = umulHi_64_64x64(xDw0, yDw0) + xDw0 * yDw1 + xDw1 * yDw0
-    out.dw0 = lo
-    out.dw1 = hi
+    val lo = xDw0 - yDw0
+    val hi = xDw1 - yDw1 - carryBitOf(xDw0, yDw0)
+    return U128(lo, hi)
 }
 
 fun mul_128_128x128(xDw0: Long, xDw1: Long, yDw0: Long, yDw1: Long): U128 {
-    val out = U128()
-    mul_128_128x128(out, xDw0, xDw1, yDw0, yDw1)
-    return out
+    val lo = xDw0 * yDw0
+    val hi = umulHi_64_64x64(xDw0, yDw0) + xDw0 * yDw1 + xDw1 * yDw0
+    return U128(lo, hi)
 }
 
 fun shl_128_128(xDw0: Long, xDw1: Long, n: Int): U128 {

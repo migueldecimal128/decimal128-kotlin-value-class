@@ -293,8 +293,7 @@ internal fun addSub_slow_tte(x: Decimal128, y: Decimal128, isSub: Boolean): Deci
                         sl = sl - 1L
                     }
                     val sticky = dd > 34 || rb0 != h0 || rb1 != h1
-                    val w = TteWords()
-                    divRemPow10_recip128(w, sl, sh, 1)
+                    val w = divRemPow10_recip128(sl, sh, 1)
                     sl = w.q0
                     sh = w.q1
                     val u = w.r0
@@ -339,8 +338,7 @@ internal fun addSub_slow_tte(x: Decimal128, y: Decimal128, isSub: Boolean): Deci
                         t = sl + hj
                         sh = sh + (j1 ushr 1) + carry(t, sl)
                         sl = t
-                        val w = TteWords()
-                        divRemPow10_recip128(w, sl, sh, j)
+                        val w = divRemPow10_recip128(sl, sh, j)
                         sl = w.q0
                         sh = w.q1
                         if ((w.r0 or w.r1) == 0L) {
@@ -456,26 +454,22 @@ internal fun addFnzFnz_rnd_ctxnull(x: Decimal128, ySign: Boolean, y: Decimal128,
     val absYShift = d128_qExp(y) - qAligned // one of these is zero
     if (absXShift + absYShift <= 4) {
         // exponents nearly aligned: align without overflowing 128 bits.
-        val xCoeffAligned = if (ctxnull != null) ctxnull.scratch[0] else U128()
-        val yCoeffAligned = if (ctxnull != null) ctxnull.scratch[1] else U128()
-        if (absXShift == 0) {
-            xCoeffAligned.dw0 = x.ubdLo64
-            xCoeffAligned.dw1 = d128_hi49(x)
+        val xCoeffAligned = if (absXShift == 0) {
+            U128(x.ubdLo64, d128_hi49(x))
         } else {
-            mulPow10_128_128(xCoeffAligned, x.ubdLo64, d128_hi49(x), absXShift)
+            mulPow10_128_128(x.ubdLo64, d128_hi49(x), absXShift)
         }
-        if (absYShift == 0) {
-            yCoeffAligned.dw0 = y.ubdLo64
-            yCoeffAligned.dw1 = d128_hi49(y)
+        val yCoeffAligned = if (absYShift == 0) {
+            U128(y.ubdLo64, d128_hi49(y))
         } else {
-            mulPow10_128_128(yCoeffAligned, y.ubdLo64, d128_hi49(y), absYShift)
+            mulPow10_128_128(y.ubdLo64, d128_hi49(y), absYShift)
         }
 
         val resultSign: Boolean
-        val resultCoeff = if (ctxnull != null) ctxnull.scratch[2] else U128()
+        val resultCoeff: U128
         if (d128_signFlag(x) == ySign) {
             resultSign = d128_signFlag(x)
-            add_128_128x128(resultCoeff, xCoeffAligned.dw0, xCoeffAligned.dw1, yCoeffAligned.dw0, yCoeffAligned.dw1)
+            resultCoeff = add_128_128x128(xCoeffAligned.dw0, xCoeffAligned.dw1, yCoeffAligned.dw0, yCoeffAligned.dw1)
         } else {
             // aligned but signs differ: absolute difference; swapped means |x| < |y|.
             val ds = subAbs_d128swap_128x128(xCoeffAligned.dw0, xCoeffAligned.dw1, yCoeffAligned.dw0, yCoeffAligned.dw1)
@@ -483,8 +477,7 @@ internal fun addFnzFnz_rnd_ctxnull(x: Decimal128, ySign: Boolean, y: Decimal128,
                 return d128_zero(rounding == ROUND_TOWARD_NEGATIVE, qAligned)
             }
             resultSign = d128_signFlag(x) != ds.swap
-            resultCoeff.dw0 = ds.diffDw0
-            resultCoeff.dw1 = ds.diffDw1
+            resultCoeff = U128(ds.diffDw0, ds.diffDw1)
         }
         if (isLt_pow10_34_bool_128(resultCoeff.dw0, resultCoeff.dw1)) {
             return Decimal128(resultSign, qAligned, resultCoeff)

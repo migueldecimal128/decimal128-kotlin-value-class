@@ -26,7 +26,6 @@ import com.decimal128.kotlin.internal.core.Exception754.EXC754_INVALID_OPERATION
 import com.decimal128.kotlin.internal.core.Exception754.EXC754_OVERFLOW
 import com.decimal128.kotlin.internal.core.Exception754.EXC754_UNDERFLOW
 import com.decimal128.kotlin.internal.primitive.verify
-import com.decimal128.kotlin.internal.primitive.U128
 
 // IEEE 754 default context. Equivalent to Context().
 internal fun ieee754(): Context {
@@ -59,8 +58,6 @@ internal class Context(
     // visible through any of them.
     val flags: Flags
 ) {
-
-    val scratch = arrayOf(U128(), U128(), U128())
 
     constructor(rounding: Int) : this(rounding, Flags())
 

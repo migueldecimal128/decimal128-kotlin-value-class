@@ -110,9 +110,8 @@ class TestBarrettDivRemPow10 {
         for (i in 1..13) {
             val denom = pow5_64(i)
             val mu = BARRETT_POW5_MU[i]
-            val r = Quot128Rem64()
             for (dw in dw64) {
-                divRem_q64r64_64x64x64_mu_barrettStep(r, dw, denom, mu)
+                val r = divRem_q64r64_64x64x64_mu_barrettStep(dw, denom, mu)
                 assertEquals(udiv_64_64x64(dw, denom), r.quotDw0, "q 5^$i")
                 assertEquals(urem_64_64x64(dw, denom), r.remDw0, "r 5^$i")
             }

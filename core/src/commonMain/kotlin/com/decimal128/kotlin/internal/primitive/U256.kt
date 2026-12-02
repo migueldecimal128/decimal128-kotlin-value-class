@@ -11,7 +11,7 @@
 package com.decimal128.kotlin.internal.primitive
 
 
-class U256(val dw0: Long, val dw1: Long, val dw2: Long, val dw3: Long) {
+value class U256(val dw0: Long, val dw1: Long, val dw2: Long, val dw3: Long) {
 
     companion object {
         val ZERO = U256(0L, 0L, 0L, 0L)

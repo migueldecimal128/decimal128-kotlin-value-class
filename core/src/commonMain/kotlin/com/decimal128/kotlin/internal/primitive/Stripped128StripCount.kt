@@ -13,7 +13,7 @@ package com.decimal128.kotlin.internal.primitive
 // Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
 // return this struct by value; Java and Kotlin value-return under
 // verified escape analysis, with measured fallback to fill-in.
-class Stripped128StripCount(val strippedDw0: Long, val strippedDw1: Long, val stripCount: Int) {
+value class Stripped128StripCount(val strippedDw0: Long, val strippedDw1: Long, val stripCount: Int) {
     constructor(stripped128: U128, stripCount: Int) :
         this(stripped128.dw0, stripped128.dw1, stripCount)
 }

@@ -16,4 +16,4 @@ package com.decimal128.kotlin.internal.primitive
 // verified escape analysis, with measured fallback to fill-in.
 //
 // In Kotlin: a value holder, as in Java.
-class Diff128Swap(val diffDw0: Long, val diffDw1: Long, val swap: Boolean)
+value class Diff128Swap(val diffDw0: Long, val diffDw1: Long, val swap: Boolean)

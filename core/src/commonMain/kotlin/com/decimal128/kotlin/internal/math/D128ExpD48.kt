@@ -38,7 +38,7 @@ import kotlin.math.abs
 // In Kotlin: uses only the D48 constants (K-14).
 
 // A D48 value z scaled by 10^n: the exp / exp10 result before the final round.
-internal class Scaled(val z: D48, val n: Int)
+internal value class Scaled(val z: D48, val n: Int)
 
 // exp(x) = z*10^n via range reduction + [12/12] Pade of r/8 + three squarings.
 // The caller has checked sciExp(x) < 6, so n = round(x/ln10) is small.

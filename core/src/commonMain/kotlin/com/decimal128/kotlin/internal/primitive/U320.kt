@@ -14,7 +14,7 @@
 
 package com.decimal128.kotlin.internal.primitive
 
-class U320(val dw0: Long, val dw1: Long, val dw2: Long, val dw3: Long, val dw4: Long) {
+value class U320(val dw0: Long, val dw1: Long, val dw2: Long, val dw3: Long, val dw4: Long) {
 
     // The one-limb U320 (Swift U320(dw0:)).
     constructor(dw0: Long) : this(dw0, 0L, 0L, 0L, 0L)

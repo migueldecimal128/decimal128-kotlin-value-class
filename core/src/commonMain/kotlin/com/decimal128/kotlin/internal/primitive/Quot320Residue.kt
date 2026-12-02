@@ -8,22 +8,20 @@ package com.decimal128.kotlin.internal.primitive
 // value-returned (P5). The Int `residue` is declared FIRST (JVM header-gap
 // packing, CrossPlatformArchitecture.md Section 4.8, as Quot256Residue);
 // constructor parameter order keeps the quotient first.
-class Quot320Residue {
-    val residue: Int
-    val quotDw0: Long
-    val quotDw1: Long
-    val quotDw2: Long
-    val quotDw3: Long
-    val quotDw4: Long
+value class Quot320Residue private constructor(
+    val residue: Int,
+    val quotDw0: Long,
+    val quotDw1: Long,
+    val quotDw2: Long,
+    val quotDw3: Long,
+    val quotDw4: Long,
+) {
+    // A value class holds its state only in primary-constructor properties. The private
+    // primary constructor keeps the Int field first (JVM convention, CrossPlatformArchitecture.md
+    // Section 4.8); the public constructors keep the quotient-first parameter order.
 
-    constructor(quotDw0: Long, quotDw1: Long, quotDw2: Long, quotDw3: Long, quotDw4: Long, residue: Int) {
-        this.quotDw0 = quotDw0
-        this.quotDw1 = quotDw1
-        this.quotDw2 = quotDw2
-        this.quotDw3 = quotDw3
-        this.quotDw4 = quotDw4
-        this.residue = residue
-    }
+    constructor(quotDw0: Long, quotDw1: Long, quotDw2: Long, quotDw3: Long, quotDw4: Long, residue: Int) :
+        this(residue, quotDw0, quotDw1, quotDw2, quotDw3, quotDw4)
 
     constructor(quotient: U320, residue: Int) :
         this(quotient.dw0, quotient.dw1, quotient.dw2, quotient.dw3, quotient.dw4, residue)

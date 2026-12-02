@@ -38,7 +38,7 @@ import com.decimal128.kotlin.internal.primitive.mulPow10_320
 // Holder structs replace multiple return values: each packet fully describes its
 // layer's output, so callers never carry loose locals alongside the status.
 
-private class D128ParseResult(val status: Int, val value: Decimal128) {
+private value class D128ParseResult(val status: Int, val value: Decimal128) {
     companion object {
         fun success(value: Decimal128): D128ParseResult {
             return D128ParseResult(SUCCESS, value)
@@ -49,7 +49,7 @@ private class D128ParseResult(val status: Int, val value: Decimal128) {
     }
 }
 
-private class FiniteParseResult(
+private value class FiniteParseResult(
     val status: Int, val sign: Boolean, val qExp: Int, val coeff: U128, val residue: Int
 ) {
     companion object {

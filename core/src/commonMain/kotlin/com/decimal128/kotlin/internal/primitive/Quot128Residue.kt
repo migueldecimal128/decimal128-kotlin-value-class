@@ -16,21 +16,16 @@ package com.decimal128.kotlin.internal.primitive
 // (CrossPlatformArchitecture.md Section 5): Swift and C return this struct by
 // value; Java and Kotlin value-return under verified escape analysis,
 // with measured fallback to fill-in.
-class Quot128Residue {
+value class Quot128Residue private constructor(
+    val residue: Int,
+    val quotDw0: Long,
+    val quotDw1: Long,
+) {
+    // A value class holds its state only in primary-constructor properties. The private
+    // primary constructor keeps the Int field first (JVM convention, CrossPlatformArchitecture.md
+    // Section 4.8); the public constructors keep the quotient-first parameter order.
 
-    val residue: Int
-    val quotDw0: Long
-    val quotDw1: Long
+    constructor(quotDw0: Long, quotDw1: Long, residue: Int) : this(residue, quotDw0, quotDw1)
 
-    constructor(quotDw0: Long, quotDw1: Long, residue: Int) {
-        this.quotDw0 = quotDw0
-        this.quotDw1 = quotDw1
-        this.residue = residue
-    }
-
-    constructor(quotient: U128, residue: Int) {
-        this.quotDw0 = quotient.dw0
-        this.quotDw1 = quotient.dw1
-        this.residue = residue
-    }
+    constructor(quotient: U128, residue: Int) : this(residue, quotient.dw0, quotient.dw1)
 }

@@ -42,7 +42,7 @@ private const val MAX_QUOT10_64: ULong = 0x1999_9999_9999_9999uL
 //
 // Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift, C, Go and
 // Rust return this struct by value; Kotlin value-returns it under escape analysis.
-internal class HashKey(
+internal value class HashKey(
     val coeffDw0: Long, // coefficient bits 63..0; zero for zero, infinities and NaN
     val coeffDw1: Long, // coefficient bits 112..64; zero for zero, infinities and NaN
     val exp: Int,       // exponent of the stripped coefficient; zero for zero, infinities and NaN

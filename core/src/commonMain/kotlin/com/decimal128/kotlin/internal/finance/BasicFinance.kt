@@ -60,7 +60,7 @@ internal fun d128_mortgagePayment_tte(principal: Decimal128, periodicRate: Decim
     return d128_divide_tte(num, denom)
 }
 
-internal data class AmortizationRow(
+internal value class AmortizationRow(
     val period: Int,
     val payment: Decimal128,
     val interest: Decimal128,

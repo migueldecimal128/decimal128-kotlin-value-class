@@ -9,7 +9,7 @@
 //
 // In Kotlin: the small Int field is declared first (JVM header-gap packing,
 // CrossPlatformArchitecture.md Section 4.8); Swift and C declare it last. An immutable
-// class, value-returned (P5).
+// value class, value-returned (P5).
 
 package com.decimal128.kotlin.internal.core
 
@@ -20,28 +20,18 @@ import com.decimal128.kotlin.internal.primitive.digitLen_320
 import com.decimal128.kotlin.internal.primitive.mul_320_192x192
 import kotlin.math.abs
 
-internal class D48 {
-    val qExpAndSignBit: Int
-    val coeffDw0: Long
-    val coeffDw1: Long
-    val coeffDw2: Long
-
+// Raw-limb literal constructor (primary): the pre-packed (qExp shl 1 | sign) field
+// first, then the coefficient dwords (the generated constants' form). A value class
+// holds its state only in primary-constructor properties.
+internal value class D48(
+    val qExpAndSignBit: Int,
+    val coeffDw0: Long,
+    val coeffDw1: Long,
+    val coeffDw2: Long,
+) {
     // Explicit sign + qExp + coefficient dword limbs (lo first).
-    constructor(signFlag: Boolean, qExp: Int, coeffDw0: Long, coeffDw1: Long, coeffDw2: Long) {
-        this.qExpAndSignBit = (qExp shl 1) or (if (signFlag) 1 else 0)
-        this.coeffDw0 = coeffDw0
-        this.coeffDw1 = coeffDw1
-        this.coeffDw2 = coeffDw2
-    }
-
-    // Raw-limb literal constructor: the pre-packed (qExp shl 1 | sign) field
-    // first, then the coefficient dwords (the generated constants' form).
-    constructor(qExpAndSignBit: Int, coeffDw0: Long, coeffDw1: Long, coeffDw2: Long) {
-        this.qExpAndSignBit = qExpAndSignBit
-        this.coeffDw0 = coeffDw0
-        this.coeffDw1 = coeffDw1
-        this.coeffDw2 = coeffDw2
-    }
+    constructor(signFlag: Boolean, qExp: Int, coeffDw0: Long, coeffDw1: Long, coeffDw2: Long) :
+        this((qExp shl 1) or (if (signFlag) 1 else 0), coeffDw0, coeffDw1, coeffDw2)
 }
 
 internal const val D48_DIGITS: Int = 48

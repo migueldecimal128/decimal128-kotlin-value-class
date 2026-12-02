@@ -303,7 +303,7 @@ private fun rootnChain_d48(x: Decimal128, shifts: Int, invert: Boolean, rounding
 
 // (c, q) with c free of trailing zeros: the same value c·10^q. q is a Long (K-9:
 // rootnExact shifts it by up to 31).
-private class Stripped(val c: U128, val q: Long)
+private value class Stripped(val c: U128, val q: Long)
 
 // (c, q) with c free of trailing zeros: the same value c*10^q.
 private fun stripTens(cIn: U128, qIn: Long): Stripped {

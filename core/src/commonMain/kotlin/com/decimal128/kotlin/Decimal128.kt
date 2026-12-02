@@ -20,7 +20,17 @@ import com.decimal128.kotlin.internal.primitive.verify
  * explicit rounding direction use the `Rounding` methods; to also record IEEE 754 exception flags
  * use the `DecimalContext` methods.
  */
-class Decimal128 {
+value class Decimal128 internal constructor(
+    // MARK: - Representation (UBD.md §3.2)
+    //
+    // The two dword limbs (lo first, per D23/D24). `internal` so the engine in
+    // `internal.*` (same module) can read the layout while consumers cannot.
+    // A value class holds its state only in primary-constructor properties, so the
+    // raw (lo, hi) constructor is the primary one and every other constructor
+    // delegates to it.
+    internal val ubdLo64: Long,
+    internal val ubdHi64: Long,
+) {
 
     // Kotlin: Decimal128 is the value itself -- it holds the UBD representation
     // directly as two Longs (ubdLo64/ubdHi64, UBD.md §3.2); there is no separate
@@ -31,39 +41,30 @@ class Decimal128 {
     // equals is key equality -- IEEE equality, except that every NaN equals every
     // NaN -- and hashCode hashes the same canonical key, so `==` is key equality and
     // both obey the Any contract (WrapperLayer.md §4.2). Comparable is not conformed.
-
-    // MARK: - Representation (UBD.md §3.2)
     //
-    // The two dword limbs (lo first, per D23/D24). `internal` so the engine in
-    // `internal.*` (same module) can read the layout while consumers cannot.
+    // This repo: Decimal128 is a Kotlin `value class`. On the JVM it compiles (with
+    // -Xvalhalla-value-classes) to a JEP 401 value class: no identity, and the JIT
+    // passes and returns it as two longs in registers. Kotlin `==` still calls
+    // equals (key equality above); `===` is rejected by the compiler for value
+    // classes. On native and wasm the declaration has no Valhalla counterpart.
 
-    internal val ubdLo64: Long
-    internal val ubdHi64: Long
-
-    internal constructor(ubdLo64: Long, ubdHi64: Long) {
-        this.ubdLo64 = ubdLo64
-        this.ubdHi64 = ubdHi64
-    }
-
-    internal constructor(qExpAndSignBit: Long, coeff: U128) {
+    // coeff < 10^34 < 2^113, so coeff.dw1 < 2^49 and the qExp/sign bits land
+    // clear of it. The checks run after delegation: their inputs are the
+    // parameters alone, so the order does not change what they test.
+    internal constructor(qExpAndSignBit: Long, coeff: U128) :
+        this(coeff.dw0, (qExpAndSignBit shl 49) or coeff.dw1) {
         verify("") { ushr_64_64(qExpAndSignBit, 15) == 0L }
         verify("") { isLt_pow10_34_bool_128(coeff.dw0, coeff.dw1) }
-        // coeff < 10^34 < 2^113, so coeff.dw1 < 2^49 and the qExp/sign bits land
-        // clear of it.
-        this.ubdLo64 = coeff.dw0
-        this.ubdHi64 = (qExpAndSignBit shl 49) or coeff.dw1
     }
 
-    internal constructor(sign: Boolean, qExp: Int, coeff: U128) {
+    internal constructor(sign: Boolean, qExp: Int, coeff: U128) :
+        this(coeff.dw0, (qExp.toLong() shl 50) or ((if (sign) 1L else 0L) shl 49) or coeff.dw1) {
         if (qExp < -6176 || qExp > 6111) {
             println("out of range qExp:$qExp")
             println("kilroy was here!")
         }
         verify("") { qExp >= -6176 && qExp <= 6111 }
         verify("") { isLt_pow10_34_bool_128(coeff.dw0, coeff.dw1) }
-        val qExpAndSignBit = (qExp.toLong() shl 50) or ((if (sign) 1L else 0L) shl 49)
-        this.ubdLo64 = coeff.dw0
-        this.ubdHi64 = qExpAndSignBit or coeff.dw1
     }
 
     // Copies the two limbs out of an engine-produced value. Lets the idiomatic

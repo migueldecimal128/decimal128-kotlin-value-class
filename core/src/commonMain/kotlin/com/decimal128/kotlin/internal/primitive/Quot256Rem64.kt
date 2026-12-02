@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+
+package com.decimal128.kotlin.internal.primitive
+
+// Result aggregate for the 256-bit division kernels: a 256-bit quotient
+// magnitude paired with a 64-bit remainder.
+//
+// Stored as dword limbs (PrimitiveLayer.md D23): the field list -- names,
+// types, declaration order (role-major, ascending) -- is the uniform
+// cross-platform surface; constructors and typed accessors are
+// platform-local spellings.
+//
+// Cross-platform shape (CrossPlatformArchitecture.md Section 5): Swift and C
+// return this struct by value; Java and Kotlin value-return an immutable
+// instance.
+class Quot256Rem64(
+    val quotDw0: Long, val quotDw1: Long, val quotDw2: Long, val quotDw3: Long, var remDw0: Long
+) {
+    constructor(quotient: U256, remDw0: Long) :
+        this(quotient.dw0, quotient.dw1, quotient.dw2, quotient.dw3, remDw0)
+}

@@ -1,0 +1,43 @@
+name: ci
+
+# Full conformance across the supported targets. The engine Rosetta gates and
+# the public-API WrapperRosetta gate run on every target that carries the corpora
+# (jvm + native, which read src/jvmTest/resources). x86 native conformance runs
+# via linuxX64 on the Linux runner. (Kotlin 2.5 no longer compiles macosX64, so
+# the target is gone; x86 native coverage is provided by linuxX64, and the host
+# arm64 dev build covers macosArm64.)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  jvm-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # decimal128-resources (rosetta corpora) mounted at resources/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      # The JVM target compiles against toolchain 28 = the JDK 28 early-access build
+      # (value classes, JEP 401, as a preview feature), which no setup-java distribution
+      # ships. Download it (sha256-pinned) and hand its path to Gradle's toolchain
+      # detection; Gradle itself still runs on JDK 21.
+      - name: Install JDK 28 EA
+        env:
+          VALHALLA_URL: https://download.java.net/java/early_access/jdk28/26/GPL/openjdk-28-ea+26_linux-x64_bin.tar.gz
+          VALHALLA_SHA256: 6f8e6ab917f233ae3a880a6b6cb8a68489fcbce4778f322682b590871304147d
+        run: |
+          curl -fsSL -o valhalla.tar.gz "$VALHALLA_URL"
+          echo "$VALHALLA_SHA256  valhalla.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/jdk-valhalla"
+          tar -xzf valhalla.tar.gz -C "$RUNNER_TEMP/jdk-valhalla" --strip-components=1
+          rm valhalla.tar.gz
+          "$RUNNER_TEMP/jdk-valhalla/bin/java" -version
+          echo "VALHALLA_HOME=$RUNNER_TEMP/jdk-valhalla" >> "$GITHUB_ENV"
+      - name: JVM + linuxX64 tests (incl. Rosetta + WrapperRosetta)
+        run: ./gradlew jvmTest linuxX64Test --console=plain -Porg.gradle.java.installations.paths="$VALHALLA_HOME"

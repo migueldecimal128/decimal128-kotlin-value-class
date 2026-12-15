@@ -31,7 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// SplitMix64, as in TestU320 and digests.md.
+// SplitMix64, as in digests.md.
 private class DigestRng(var state: Long)
 
 // The SplitMix64 output function.

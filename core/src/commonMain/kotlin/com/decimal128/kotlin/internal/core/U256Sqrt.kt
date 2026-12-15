@@ -23,10 +23,9 @@ import com.decimal128.kotlin.internal.primitive.U128
 import com.decimal128.kotlin.internal.primitive.U256
 import kotlin.math.sqrt
 
-// Exact integer floor square root over U256, for the D128 squareRoot (U320Sqrt has a
-// 48-digit one that nothing in the library uses now). It scales the coefficient into a
-// 75-76 digit integer R whose exact floor root is 38 digits, then rounds from the exact
-// remainder.
+// Exact integer floor square root over U256, for the D128 squareRoot. It scales the
+// coefficient into a 75-76 digit integer R whose exact floor root is 38 digits, then
+// rounds from the exact remainder.
 
 // Not a value class in this repo: 7 slots, over the 6-slot register-return limit
 // (workorder KotlinValueClassWorkOrder.md §12.4).

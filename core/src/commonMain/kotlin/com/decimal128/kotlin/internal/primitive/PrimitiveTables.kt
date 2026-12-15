@@ -3,10 +3,9 @@
 package com.decimal128.kotlin.internal.primitive
 
 // Shared read-only power-of-ten tables (PrimitiveLayer.md Section 4.5, D16):
-// 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, the 320-bit powers
-// the U320 helpers read (nothing in the library uses those now), and 5^0..5^13. Core
-// reads only the dword surface (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow10_320_dw0..4,
-// pow5_64); Primitive composes whole values from those accessors. Every index is masked
+// 10^0..10^38 as 128-bit entries, 10^39..10^77 as 256-bit entries, and 5^0..5^13. Core
+// reads only the dword surface (pow10_128_dw0/_dw1, pow10_256_dw0..3, pow5_64);
+// Primitive composes whole values from those accessors. Every index is masked
 // (POW10_BCE and its siblings), so each read is provably in bounds. The values are the
 // same in every port; the storage layout is platform-local.
 //
@@ -183,69 +182,6 @@ fun pow10_256_dw2(i: Int): Long {
 
 fun pow10_256_dw3(i: Int): Long {
     return POW10[(POW10_QUAD_BASE + (i shl 2) + 3) and POW10_BCE]
-}
-
-// Region C (D48KotlinWorkOrder.md K-4; Swift D128_POW10_320_DW, Java POW10_320):
-// 10^78..10^96 as five ascending dwords per entry, at [5i .. 5i+4] for
-// i = p - 78, read only at their own width (U320Pow10, U320Mul). A separate
-// store from POW10 (whose 256-long BCE mask it would overflow), padded to 32
-// entries so `i and POW10_320_BCE` proves every read in bounds. Computed from
-// exact integers; equal to the other ports' region C.
-const val POW10_320_BCE: Int = 0x1F
-
-internal val POW10_320: LongArray = longArrayOf(
-    0x0000000000000000uL.toLong(), 0xA9F4D2505E3A4000uL.toLong(), 0xE3569326C7843372uL.toLong(), 0xA2DBF142DFCC7AB6uL.toLong(), 0x0000000000000008uL.toLong(), // 10^78
-    0x0000000000000000uL.toLong(), 0xA3903723AE468000uL.toLong(), 0xE161BF83CB2A027AuL.toLong(), 0x5C976C9CBDFCCB24uL.toLong(), 0x0000000000000056uL.toLong(), // 10^79
-    0x0000000000000000uL.toLong(), 0x63A22764CEC10000uL.toLong(), 0xCDD17B25EFA418CAuL.toLong(), 0x9DEA3E1F6BDFEF70uL.toLong(), 0x000000000000035FuL.toLong(), // 10^80
-    0x0000000000000000uL.toLong(), 0xE45589F0138A0000uL.toLong(), 0x0A2ECF7B5C68F7E7uL.toLong(), 0x2B266D3A36BF5A68uL.toLong(), 0x00000000000021BCuL.toLong(), // 10^81
-    0x0000000000000000uL.toLong(), 0xEB576360C3640000uL.toLong(), 0x65D41AD19C19AF0EuL.toLong(), 0xAF80444623798810uL.toLong(), 0x0000000000015159uL.toLong(), // 10^82
-    0x0000000000000000uL.toLong(), 0x3169E1C7A1E80000uL.toLong(), 0xFA490C301900D695uL.toLong(), 0xDB02AABD62BF50A3uL.toLong(), 0x00000000000D2D80uL.toLong(), // 10^83
-    0x0000000000000000uL.toLong(), 0xEE22D1CC53100000uL.toLong(), 0xC6DA79E0FA0861D3uL.toLong(), 0x8E1AAB65DB792667uL.toLong(), 0x000000000083C708uL.toLong(), // 10^84
-    0x0000000000000000uL.toLong(), 0x4D5C31FB3EA00000uL.toLong(), 0xC488C2C9C453D247uL.toLong(), 0x8D0AB1FA92BB800DuL.toLong(), 0x000000000525C655uL.toLong(), // 10^85
-    0x0000000000000000uL.toLong(), 0x0599F3D072400000uL.toLong(), 0xAD579BE1AB4636C9uL.toLong(), 0x826AF3C9BB530089uL.toLong(), 0x000000003379BF57uL.toLong(), // 10^86
-    0x0000000000000000uL.toLong(), 0x3803862476800000uL.toLong(), 0xC56C16D0B0BE23DAuL.toLong(), 0x182D85E1513E0560uL.toLong(), 0x0000000202C1796BuL.toLong(), // 10^87
-    0x0000000000000000uL.toLong(), 0x30233D6CA1000000uL.toLong(), 0xB638E426E76D6686uL.toLong(), 0xF1C73ACD2C6C35C7uL.toLong(), 0x000000141B8EBE2EuL.toLong(), // 10^88
-    0x0000000000000000uL.toLong(), 0xE160663E4A000000uL.toLong(), 0x1E38E9850A46013DuL.toLong(), 0x71C84C03BC3A19CDuL.toLong(), 0x000000C913936DD5uL.toLong(), // 10^89
-    0x0000000000000000uL.toLong(), 0xCDC3FE6EE4000000uL.toLong(), 0x2E391F3266BC0C6AuL.toLong(), 0x71D2F8255A450203uL.toLong(), 0x000007DAC3C24A56uL.toLong(), // 10^90
-    0x0000000000000000uL.toLong(), 0x09A7F054E8000000uL.toLong(), 0xCE3B37F803587C2CuL.toLong(), 0x723DB17586B2141FuL.toLong(), 0x00004E8BA596E760uL.toLong(), // 10^91
-    0x0000000000000000uL.toLong(), 0x608F635110000000uL.toLong(), 0x0E502FB02174D9B8uL.toLong(), 0x7668EE9742F4C93EuL.toLong(), 0x0003117477E509C4uL.toLong(), // 10^92
-    0x0000000000000000uL.toLong(), 0xC599E12AA0000000uL.toLong(), 0x8F21DCE14E908133uL.toLong(), 0xA01951E89D8FDC6CuL.toLong(), 0x001EAE8CAEF261ACuL.toLong(), // 10^93
-    0x0000000000000000uL.toLong(), 0xB802CBAA40000000uL.toLong(), 0x9752A0CD11A50C05uL.toLong(), 0x40FD3316279E9C3DuL.toLong(), 0x0132D17ED577D0BEuL.toLong(), // 10^94
-    0x0000000000000000uL.toLong(), 0x301BF4A680000000uL.toLong(), 0xE93A4802B0727839uL.toLong(), 0x89E3FEDD8C321A67uL.toLong(), 0x0BFC2EF456AE276EuL.toLong(), // 10^95
-    0x0000000000000000uL.toLong(), 0xE1178E8100000000uL.toLong(), 0x1C46D01AE478B23BuL.toLong(), 0x62E7F4A779F5080FuL.toLong(), 0x77D9D58B62CD8A51uL.toLong(), // 10^96
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-    0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), 0x0000000000000000uL.toLong(), // padding
-)
-
-fun pow10_320_dw0(i: Int): Long {
-    return POW10_320[(i and POW10_320_BCE) * 5]
-}
-
-fun pow10_320_dw1(i: Int): Long {
-    return POW10_320[(i and POW10_320_BCE) * 5 + 1]
-}
-
-fun pow10_320_dw2(i: Int): Long {
-    return POW10_320[(i and POW10_320_BCE) * 5 + 2]
-}
-
-fun pow10_320_dw3(i: Int): Long {
-    return POW10_320[(i and POW10_320_BCE) * 5 + 3]
-}
-
-fun pow10_320_dw4(i: Int): Long {
-    return POW10_320[(i and POW10_320_BCE) * 5 + 4]
 }
 
 // POW5_64 region -- 5^p (p <= 13) as a single Long limb (5^13 < 2^31, so the

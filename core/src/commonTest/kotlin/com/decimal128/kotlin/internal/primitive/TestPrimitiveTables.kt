@@ -29,7 +29,7 @@ class TestPrimitiveTables {
 
     @Test
     fun pow10_320_entriesMatch() {
-        // Region C (D48): 10^78..10^96, indexed by i = p - 78.
+        // Region C: 10^78..10^96, indexed by i = p - 78.
         for (p in 78..96) {
             val i = p - 78
             val v = big256(pow10_320_dw0(i), pow10_320_dw1(i), pow10_320_dw2(i), pow10_320_dw3(i)) +

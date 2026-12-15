@@ -2,17 +2,17 @@
 
 package com.decimal128.kotlin.internal.primitive
 
-// U320 multiplies for the D48 domain. In every port but Zig, each product is written
-// out as 64x64 -> 128 limb products in comba (column) order into an accumulator wide
-// enough that a column sum never loses a carry -- the shape of mul512_256x256
-// (DivPow10RecipMul256).
+// U320 multiplies (nothing in the library uses them now). In every port but Zig, each
+// product is written out as 64x64 -> 128 limb products in comba (column) order into an
+// accumulator wide enough that a column sum never loses a carry -- the shape of
+// mul512_256x256 (DivPow10RecipMul256).
 //
 // In Kotlin: the products are x * y and umulHi_64_64x64 (the Math.unsignedMultiplyHigh
 // intrinsic on the JVM, umulHiPortable on native / wasm) into a scalar three-Long
 // column accumulator acc0:acc1:acc2, carries by carryBitOf, so a call allocates only
 // its result. The comba text is emitted by gen_recipmul320.py's kotlin_comba.
 
-// x * y for two D48 coefficients (each < 2^160, so the product is < 2^320):
+// x * y for two 48-digit coefficients (each < 2^160, so the product is < 2^320):
 // the 3x3 comba, nine limb products.
 fun mul_320_192x192(a0: Long, a1: Long, a2: Long, b0: Long, b1: Long, b2: Long): U320 {
     var acc0 = 0L
@@ -183,7 +183,7 @@ fun mulWide_640_320x320(
 // 10^k is read at its own width, never built as a five-limb value: 1 limb for
 // k <= 19 (10^19 < 2^64), 2 for k <= 38 (region A), 3 for k <= 57 (10^57 <
 // 2^192; region B's top dword is zero), 4 for k <= 77 (region B), 5 for
-// 78..96 (region C). Only x's nonzero limbs take part, so a three-limb D48
+// 78..96 (region C). Only x's nonzero limbs take part, so a three-limb 48-digit
 // coefficient times 10^k (k <= 19) costs three limb products, not fifteen.
 // Region B's zero low dword for k >= 64 is part of the value (2^64 divides
 // 10^k), not padding, and is not special-cased.
@@ -192,7 +192,7 @@ fun mulPow10_320(x0: Long, x1: Long, x2: Long, x3: Long, x4: Long, k: Int): U320
     if (k == 0) {
         return U320(x0, x1, x2, x3, x4)
     }
-    // A three-limb x (every D48 coefficient) times a three-limb 10^k (k <= 57):
+    // A three-limb x (every 48-digit coefficient) times a three-limb 10^k (k <= 57):
     // the straight-line 3x3 product (K-6; Go's Phase 5 option A).
     if (((x3 or x4) == 0L) && (k <= 57)) {
         if (k <= 38) {

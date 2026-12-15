@@ -2,8 +2,9 @@
 
 package com.decimal128.kotlin.internal.primitive
 
-// U192 — a D48 coefficient as a value (< 10^48 < 2^160, three limbs)
-// (D48KotlinWorkOrder.md K-1; Swift U320.swift). Three signed Long dwords, dw0
+// U192 — a 48-digit coefficient as a value (< 10^48 < 2^160, three limbs)
+// (D48KotlinWorkOrder.md K-1; Swift U320.swift). Nothing in the library uses it
+// now; TestU320 still tests it. Three signed Long dwords, dw0
 // least significant (D23); immutable class, value-returned (P5), as U256.
 value class U192(val dw0: Long, val dw1: Long, val dw2: Long) {
 

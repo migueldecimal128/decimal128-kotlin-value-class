@@ -2,12 +2,13 @@
 
 package com.decimal128.kotlin.internal.primitive
 
-// 320-bit-dividend recipmul divPow10 kernel for the D48 domain: the 256-bit kernel
+// 320-bit-dividend recipmul divPow10 kernel: the 256-bit kernel
 // (D47) one tier up. Strip k-1 low bits (the 2^(k-1) factor of 10^k), multiply by the
 // 5^k reciprocal M = ceil(2^S / 5^k) (<= 320 bits, five dwords) with the 5x5 comba,
 // take P >> S = 2q + roundBit, and classify the residue from the product bits.
-// Contract: 1 <= k <= 96, x < 10^96 (every D48 intermediate). The tables are in
-// DivPow10RecipMul320Tables (generated).
+// Contract: 1 <= k <= 96, x < 10^96. The tables are in
+// DivPow10RecipMul320Tables (generated). Nothing in the library uses it now (it was
+// written for the D48 work, now removed); TestU320 still tests it.
 //
 // In Kotlin: the strip, the q shift, both low-bit tests and the round bit are
 // straight-line limb moves, and the 5x5 comba is written out (scalar accumulator, as in
@@ -15,14 +16,13 @@ package com.decimal128.kotlin.internal.primitive
 // entries call generated bodies with k, S and M folded in (DivPow10RecipMul320FixedK.kt):
 // HotSpot does not inline this kernel, so a literal k passed to it is not folded.
 
-// The 320-bit-dividend recipmul divPow10 kernel for the D48 domain: x / 10^k
-// with the residue of the discarded digits. Contract: 1 <= k <= 96, x < 10^96
-// (every D48 intermediate).
+// The 320-bit-dividend recipmul divPow10 kernel: x / 10^k
+// with the residue of the discarded digits. Contract: 1 <= k <= 96, x < 10^96.
 fun divPow10_q320res_320_recipmul(x0: Long, x1: Long, x2: Long, x3: Long, x4: Long, k: Int): Quot320Residue {
     return recipmul320(x0, x1, x2, x3, x4, k)
 }
 
-// Fixed-k entry points for d48_finalize_320's common drops: a 95-96-digit
+// Fixed-k entry points for the common drops of the removed D48 finalize: a 95-96-digit
 // product loses 47 or 48 digits, a 49-digit quotient 1. With k a constant, the
 // table reads, the shift amounts and the limb selection fold at compile time.
 fun divPow10_q320res_320_recipmul_48(x0: Long, x1: Long, x2: Long, x3: Long, x4: Long): Quot320Residue {

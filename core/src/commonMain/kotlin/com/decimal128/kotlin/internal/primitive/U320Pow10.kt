@@ -2,10 +2,10 @@
 
 package com.decimal128.kotlin.internal.primitive
 
-// Comparisons against 10^p for the D48 domain: the digit count, and the residue of a
-// remainder against a power of ten or a general divisor. Every power of ten is read at
-// its own width from regions A/B (10^0..10^77) or region C (10^78..10^96); none is
-// built as a five-limb value.
+// Comparisons against 10^p for U320 values (nothing in the library uses them now): the
+// digit count, and the residue of a remainder against a power of ten or a general
+// divisor. Every power of ten is read at its own width from regions A/B (10^0..10^77) or
+// region C (10^78..10^96); none is built as a five-limb value.
 
 // -1, 0 or 1 as x <, ==, > 10^p, 0 <= p <= 96. Compares only the limbs 10^p
 // occupies; any nonzero limb of x above them makes x larger.
@@ -66,7 +66,7 @@ fun residueFromRemainderPow10_320(r0: Long, r1: Long, r2: Long, r3: Long, r4: Lo
 }
 
 // Residue of `rem` against a general divisor, 0 <= rem < divisor <= 10^96 (so
-// 2*rem < 2^320): the D48 divide's remainder.
+// 2*rem < 2^320), such as a 320/160 divide's remainder.
 fun residueFromRemainderDivisor_320(
     r0: Long, r1: Long, r2: Long, r3: Long, r4: Long,
     d0: Long, d1: Long, d2: Long, d3: Long, d4: Long

@@ -2,7 +2,7 @@
 
 package com.decimal128.kotlin.internal.primitive
 
-// Division result aggregate for the D48 domain: a 320-bit quotient with the
+// Division result aggregate for the 320-bit divPow10 kernels: a 320-bit quotient with the
 // residue of the discarded digits (divPow10_q320res_*; D48KotlinWorkOrder.md K-1,
 // Swift Quot320.swift). Stored as dword limbs (D23); immutable class,
 // value-returned (P5). The Int `residue` is declared FIRST (JVM header-gap

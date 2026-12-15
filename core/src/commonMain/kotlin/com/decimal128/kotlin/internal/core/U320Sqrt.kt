@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-// Exact integer floor square root for the D48 sqrt, separate from U256Sqrt's
-// sqrtFloorScaled, which d128_sqrt keeps using. Scales the coefficient into a 95-96
+// Exact integer floor square root with a 48-digit root, separate from U256Sqrt's
+// sqrtFloorScaled, which d128_sqrt uses. Scales the coefficient into a 95-96
 // digit integer R whose exact floor root is 48 digits, then classifies the exact
-// remainder. The root is the Newton isqrt_320 kernel (U320Isqrt).
+// remainder. The root is the Newton isqrt_320 kernel (U320Isqrt). Nothing in the
+// library or its tests uses it now (it was the sqrt of the D48 work, now removed).
 
 package com.decimal128.kotlin.internal.core
 
@@ -19,9 +20,9 @@ import com.decimal128.kotlin.internal.primitive.mul_320_192x192
 import com.decimal128.kotlin.internal.primitive.sub_320_320x320
 import com.decimal128.kotlin.internal.primitive.verify
 
-// Exact integer floor square root for the D48 sqrt (Swift U320Sqrt.swift, Java
-// U320Sqrt.java, Zig u320_sqrt.zig; kept separate from the shared U256Sqrt.kt
-// sqrtFloorScaled, which d128_sqrt keeps using unchanged). Scales the coefficient
+// Exact integer floor square root with a 48-digit root (Swift U320Sqrt.swift, Java
+// U320Sqrt.java, Zig u320_sqrt.zig; separate from the shared U256Sqrt.kt
+// sqrtFloorScaled, which d128_sqrt uses). Scales the coefficient
 // into a 95-96 digit integer R whose exact floor root is 48 digits, then
 // classifies the exact remainder. The root is the Newton isqrt_320 kernel.
 // Not a value class in this repo: 8 slots, over the 6-slot register-return limit

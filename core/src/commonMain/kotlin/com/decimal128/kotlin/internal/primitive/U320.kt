@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-// U192 and U320, the D48 domain's integer types: U192 holds a D48 coefficient as a
-// value (< 10^48 < 2^160, three limbs); U320 holds every D48 intermediate (< 10^96 <
-// 2^320, five limbs). Both mirror U256: signed Long limb fields in ascending order
-// (D23), with the arithmetic on unsigned 64-bit limbs.
+// U192 and U320, the 320-bit integer types written for the D48 work, now removed:
+// U192 holds a 48-digit coefficient as a value (< 10^48 < 2^160, three limbs); U320
+// holds values below 10^96 < 2^320 (five limbs). Nothing in the library uses them or
+// the other U320 files now; TestU320 still tests them. Both mirror U256: signed Long limb
+// fields in ascending order (D23), with the arithmetic on unsigned 64-bit limbs.
 //
 // In Kotlin: U192 has its own file. U320 is an immutable class, value-returned (P5), as
 // U256; U320.swift's functions are top-level functions in Java's primitive shape (K-2):

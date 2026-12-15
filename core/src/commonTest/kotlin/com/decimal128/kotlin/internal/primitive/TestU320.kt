@@ -6,13 +6,13 @@ import com.decimal128.bigint.BigInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// D48 primitives (D48KotlinWorkOrder.md Phase 1, K-11; Swift TestU320.swift, Java
-// TestU320.java) against bigint-kotlin's BigInt: U192/U320 arithmetic, the
-// width-aware power-of-ten helpers for every k = 0..96 (including each
-// width-class boundary 19/20, 38/39, 57/58, 77/78), the recipmul divPow10-320
-// kernel and its fixed-k entries, the 320/160 MG divide (with the crafted
-// add-back / all-ones-limb cases) and isqrt_320. In commonTest, so it runs on
-// every target.
+// The U320 primitives, written for the D48 work, now removed (D48KotlinWorkOrder.md
+// Phase 1, K-11; Swift TestU320.swift, Java TestU320.java) against bigint-kotlin's
+// BigInt: U192/U320 arithmetic, the width-aware power-of-ten helpers for every k = 0..96
+// (including each width-class boundary 19/20, 38/39, 57/58, 77/78), the recipmul
+// divPow10-320 kernel and its fixed-k entries, the 320/160 MG divide (with the crafted
+// add-back / all-ones-limb cases) and isqrt_320. In commonTest, so it runs on every
+// target.
 //
 // Swift's ten tests with the same SplitMix seeds and draw order (Swift's
 // UInt64 `%` is ULong `%` here); every check counts as one Swift #expect

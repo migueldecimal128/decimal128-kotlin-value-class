@@ -2,7 +2,6 @@
 
 package com.decimal128.kotlin.internal.math
 
-import com.decimal128.kotlin.internal.primitive.divRem_q128r128_128x128
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
@@ -339,12 +338,12 @@ private val TWO_TO_MINUS_64: Double = Double.fromBits((1023L - 64L) shl 52)
 internal value class ExpFixedResult(val zLo: Long, val zHi: Long, val aboveHalf: Boolean, val e10: Int)
 
 /**
- * The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether the
- * fraction after z is above a half; the error is below 2^-window of a unit, and with less1
- * the result is above 10^33. null when that does not decide the rounding, or near the
- * ends of the range.
+ * The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is above
+ * a half; the error is below 2^-window of a unit. null when that does not decide the rounding,
+ * or near the ends of the range. (decimal128-c-libbid's expm1 also subtracts 1 here; nothing
+ * in this library does.)
  */
-internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window: Int): ExpFixedResult? {
+internal fun expFixed(o: LongArray, neg: Boolean, n: Int, window: Int): ExpFixedResult? {
     val y = LongArray(3)
     val kk = expCore(o, neg, y)
     if (kk == NO_EXPONENT) {
@@ -353,30 +352,10 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window
     val k = kk.toInt()
     val w = LongArray(5)
     wordsMultiply(w, 0, y, 3, longArrayOf(fixedPowerOfTenLow(33), fixedPowerOfTenHigh(33)), 2)
-    var zHi = (w[3] ushr 60) or (w[4] shl 4)
-    var zLo = (w[2] ushr 60) or (w[3] shl 4)
-    var frHi = (w[2] shl 4) or (w[1] ushr 60)
-    var frLo = (w[1] shl 4) or (w[0] ushr 60)
-    if (less1) {
-        var oneLo = 0L // in the last of 128 fraction bits
-        var oneHi = 0L
-        if (k == 33) {
-            zHi -= if (zLo == 0L) 1L else 0L
-            zLo -= 1
-        } else if (k - 33 <= 38) {
-            val qr = divRem_q128r128_128x128(-1L, -1L, fixedPowerOfTenLow(k - 33), fixedPowerOfTenHigh(k - 33))
-            oneLo = qr.quotDw0
-            oneHi = qr.quotDw1
-        }
-        val frBelowOne = unsignedLT(frHi, oneHi) || (frHi == oneHi && unsignedLT(frLo, oneLo))
-        if (frBelowOne) {
-            zHi -= if (zLo == 0L) 1L else 0L
-            zLo -= 1
-        }
-        val d = frLo - oneLo
-        frHi = frHi - oneHi - (if (unsignedLT(frLo, oneLo)) 1L else 0L)
-        frLo = d
-    }
+    val zHi = (w[3] ushr 60) or (w[4] shl 4)
+    val zLo = (w[2] ushr 60) or (w[3] shl 4)
+    val frHi = (w[2] shl 4) or (w[1] ushr 60)
+    val frLo = (w[1] shl 4) or (w[0] ushr 60)
     // gap = 2^(128 - window), half = 2^127; window is from 1 to 127 (42 here).
     val gapBit = 128 - window
     val gapLo = if (gapBit < 64) (1L shl gapBit) else 0L

@@ -24,15 +24,12 @@ import com.decimal128.kotlin.internal.primitive.mulPow10_128_128
 import com.decimal128.kotlin.internal.primitive.impossible
 import com.decimal128.kotlin.internal.primitive.verify
 import com.decimal128.kotlin.internal.primitive.U128
-import com.decimal128.kotlin.internal.primitive.U320
-import com.decimal128.kotlin.internal.primitive.add_320_320x64
-import com.decimal128.kotlin.internal.primitive.mulPow10_320
 
-// Parse a decimal128 (and the exact 48-digit D48, d48_parse) from text. Accepts an
-// optional sign, a coefficient with an optional '.', an optional 'E'/'e' exponent, '_'
-// digit separators, Inf / Infinity, and NaN / qNaN / sNaN with an optional decimal
-// payload (words case-insensitive). `d128_parse_ctxnull` is the general body: on
-// syntactic failure it returns null and signals invalidOperation on a non-null context.
+// Parse a decimal128 from text. Accepts an optional sign, a coefficient with an
+// optional '.', an optional 'E'/'e' exponent, '_' digit separators, Inf / Infinity,
+// and NaN / qNaN / sNaN with an optional decimal payload (words case-insensitive).
+// `d128_parse_ctxnull` is the general body: on syntactic failure it returns null and
+// signals invalidOperation on a non-null context.
 // `d128_parseOrNaN` is best effort: a quiet NaN on failure, never null.
 //
 // Holder structs replace multiple return values: each packet fully describes its
@@ -89,79 +86,6 @@ internal fun d128_parse_ctx(s: String, ctx: Context): Decimal128? {
 internal fun d128_parseOrNaN(s: String): Decimal128 {
     val r = d128_parse(s)
     return if (r != null) r else D128_QNAN0
-}
-
-// Parse a `D48` exactly: an optional sign, digits with at most one '.', an
-// optional exponent; at most 48 significant digits. Traps on malformed or
-// inexact input. A zero parses to D48_ZERO (no -0).
-internal fun d48_parse(s: String): D48 {
-    val b = s.encodeToByteArray()
-    var i = 0
-    var sign = false
-    if ((i < b.size) && ((b[i].toInt() == ascii_plus) || (b[i].toInt() == ascii_minus))) {
-        sign = b[i].toInt() == ascii_minus
-        i += 1
-    }
-    var coeff = U320.ZERO
-    var sigDigits = 0
-    var anyDigit = false
-    var fracDigits = 0
-    var hasDot = false
-    while (i < b.size) {
-        val ch = b[i].toInt() and 0xFF
-        if ((ch >= ascii_0) && (ch <= ascii_9)) {
-            anyDigit = true
-            if (hasDot) {
-                fracDigits += 1
-            }
-            if (!coeff.isZero() || (ch != ascii_0)) {
-                sigDigits += 1
-            }
-            if (sigDigits > 48) {
-                impossible("D48 parse: more than 48 significant digits")
-            }
-            val t = mulPow10_320(coeff.dw0, coeff.dw1, coeff.dw2, coeff.dw3, coeff.dw4, 1)
-            coeff = add_320_320x64(t.dw0, t.dw1, t.dw2, t.dw3, t.dw4, (ch - ascii_0).toLong())
-        } else if ((ch == ascii_dot) && !hasDot) {
-            hasDot = true
-        } else {
-            break
-        }
-        i += 1
-    }
-    if (!anyDigit) {
-        impossible("D48 parse error")
-    }
-    var exp = 0
-    if ((i < b.size) && ((b[i].toInt() == 'e'.code) || (b[i].toInt() == 'E'.code))) {
-        i += 1
-        var expSign = false
-        if ((i < b.size) && ((b[i].toInt() == ascii_plus) || (b[i].toInt() == ascii_minus))) {
-            expSign = b[i].toInt() == ascii_minus
-            i += 1
-        }
-        val start = i
-        while ((i < b.size) && (b[i].toInt() >= ascii_0) && (b[i].toInt() <= ascii_9)) {
-            exp = exp * 10 + (b[i].toInt() - ascii_0)
-            if (exp > 1_000_000_000) {
-                impossible("D48 parse: exponent out of range")
-            }
-            i += 1
-        }
-        if (i == start) {
-            impossible("D48 parse error")
-        }
-        if (expSign) {
-            exp = -exp
-        }
-    }
-    if (i != b.size) {
-        impossible("D48 parse error")
-    }
-    if (coeff.isZero()) {
-        return D48_ZERO   // the internal domain has no -0
-    }
-    return D48(sign, exp - fracDigits, coeff.dw0, coeff.dw1, coeff.dw2)
 }
 
 private class Txt(s: String) {

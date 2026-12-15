@@ -17,16 +17,17 @@ import kotlin.test.assertNotNull
 import com.decimal128.kotlin.internal.core.ROUND_AWAY_FROM_ZERO
 import com.decimal128.kotlin.internal.core.ROUND_05_UP
 
-// D48 gap-line identity (D48KotlinWorkOrder.md K-11; Java TestD48GapLines.java,
-// Swift TestD48GapLines.swift). The sweep files in resources/rosetta/native
-// comment out each line the D48 configuration doesn't get right, recording the Zig
-// prototype's D48 answer:
+// D48 gap lines (D48KotlinWorkOrder.md K-11; Java TestD48GapLines.java, Swift
+// TestD48GapLines.swift). The sweep files in resources/rosetta/native comment out
+// each line the D48 configuration doesn't get right, recording the Zig prototype's
+// D48 answer:
 //   // gap: <line with the correct result> | d48: <D48 result>
 //   // pow-cohort: …   // compound-1+x: …   (punchlist bugs, same note shape)
-// Kotlin must give exactly the recorded D48 answer on every such line (bitwise:
-// value and cohort), and the per-file tag counts must be the other ports'. A
-// difference -- including a line Kotlin now gets right -- is a bug in one of the
-// ports.
+// Kotlin has no D48: every transcendental function is computed in multiple
+// precision as Go's math/decimal computes them (MultiPrecisionElementary.kt),
+// correctly rounded. So on every such line Kotlin must give the line's own result,
+// the correct one (bitwise: value and cohort), and never the D48 answer; the
+// per-file tag counts must be the other ports'.
 class TestD48GapLines {
 
     private val modes: Map<String, Int> = mapOf(
@@ -57,7 +58,7 @@ class TestD48GapLines {
         }
     }
 
-    // Returns the number of lines that differ; prints the counts and the first 20.
+    // Returns the problems found; prints the counts and the first 20 incorrect lines.
     private fun check(file: String, gap: Int, powCohort: Int, compound: Int): List<String> {
         val text = loadTestResourceAsString("/native/$file")
         assertNotNull(text, "native/$file not found")
@@ -75,20 +76,23 @@ class TestD48GapLines {
                 continue
             }
             val body = line.substring(colon + 1, bar).trim().split(Regex("\\s+"))
-            val d48Text = line.substring(bar + " | d48: ".length).trim()
             val arrow = body.indexOf("->")
+            if ((arrow < 0) || (arrow + 1 >= body.size)) {
+                throw AssertionError("bad note line: $line")
+            }
+            val want = body[arrow + 1]
             val got = evaluate(body[0], modes.getValue(body[1]), body.subList(2, arrow))
             counts[tag] = (counts[tag] ?: 0) + 1
-            if (!d128_bitwiseEQ(got, d128_parse(d48Text)!!)) {
-                diffs.add("$tag: ${body.joinToString(" ")} | d48: $d48Text | kotlin: $got")
+            if (!d128_bitwiseEQ(got, d128_parse(want)!!)) {
+                diffs.add("$tag: ${body.joinToString(" ")} | kotlin: $got")
             }
         }
-        println("=== $file recorded D48 answers: ${counts.toList().sortedBy { it.first }}, ${diffs.size} differ ===")
+        println("=== $file recorded D48 gaps: ${counts.toList().sortedBy { it.first }}, ${diffs.size} not correct ===")
         for (i in 0 until minOf(20, diffs.size)) {
             println("    ${diffs[i]}")
         }
         val bad = ArrayList<String>()
-        if (diffs.isNotEmpty()) bad.add("$file: ${diffs.size} lines differ from the recorded D48 answer")
+        if (diffs.isNotEmpty()) bad.add("$file: ${diffs.size} lines where Kotlin does not give the correct result")
         if ((counts["gap"] ?: 0) != gap) bad.add("$file: gap lines ${counts["gap"] ?: 0}, want $gap")
         if ((counts["pow-cohort"] ?: 0) != powCohort) {
             bad.add("$file: pow-cohort lines ${counts["pow-cohort"] ?: 0}, want $powCohort")
@@ -100,7 +104,7 @@ class TestD48GapLines {
     }
 
     @Test
-    fun everyRecordedD48AnswerMatches() {
+    fun everyRecordedD48GapIsCorrect() {
         val bad = ArrayList<String>()
         // The 1,330 compound-1+x lines moved to transcendental_compound.txt (CompoundD48OnePlusXWorkOrder.md CX-6);
         // the 238 + 36 pow-cohort lines are active since PowInexactCohortWorkOrder.md.

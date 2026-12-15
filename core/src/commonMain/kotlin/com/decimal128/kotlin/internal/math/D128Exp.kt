@@ -13,19 +13,20 @@ import com.decimal128.kotlin.internal.core.d128_isNAN
 import com.decimal128.kotlin.internal.core.d128_isZER
 import com.decimal128.kotlin.internal.core.D128_POS_INFINITY
 import com.decimal128.kotlin.internal.core.D128_ZERO
+import com.decimal128.kotlin.internal.core.d128_sciExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
+import com.decimal128.kotlin.internal.core.finalizeOverflow_ctxnull
+import com.decimal128.kotlin.internal.core.finalizeUnderflowFullySwamped
 import com.decimal128.kotlin.internal.core.ROUND_TIES_TO_EVEN
 import com.decimal128.kotlin.internal.primitive.verify
 import com.decimal128.kotlin.internal.core.ROUND_05_UP
 import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 
-// exp(x) = e^x and exp10(x) = 10^x. The finite non-zero magnitude is computed in the
-// 48-digit D48 domain (D128ExpD48: range reduction, a [12/12] Pade approximation,
-// three squarings), then rounded once into D128 with the caller's rounding. A
-// non-special exp/exp10 result is irrational, hence always INEXACT. Correctly rounded
-// except in the documented 1-ulp gap for arguments very close to 0 in directed modes
-// (CrossPlatformArchitecture.md Section 12, "Transcendental Accuracy").
+// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
+// precision to as many digits as the rounding needs (MultiPrecisionElementary, Go's
+// math/decimal method), then rounded once: correctly rounded in every rounding
+// direction.
 
 internal fun d128_exp_tte(x: Decimal128): Decimal128 {
     return d128_exp_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
@@ -39,12 +40,7 @@ internal fun d128_exp_ctx(x: Decimal128, ctx: Context): Decimal128 {
     return d128_exp_rnd_ctxnull(x, ctx.round, ctx)
 }
 
-// IEEE 754-2019 Section 9.2 exp(x) = e^x. The finite nonzero magnitude is
-// computed in the 48-digit D48 domain (range reduction, a [12/12] Pade
-// approximant, three squarings), then rounded once with the caller's rounding.
-// A non-special result is irrational, hence always inexact. Correctly rounded,
-// except within the documented 1-ulp gap (CrossPlatformArchitecture.md,
-// "Transcendental accuracy").
+// IEEE 754-2019 Section 9.2 exp(x) = e^x, correctly rounded.
 internal fun d128_exp_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
@@ -82,7 +78,14 @@ private fun expDispatch(x: Decimal128, isExp10: Boolean, rounding: Int, ctxnull:
         if (d128_isZER(x)) {
             return d128_fromInt64(1) // exp(+/-0) = 1 exactly
         }
-        return if (isExp10) exp10ImplFNZ_d48(x, rounding, ctxnull) else expImplFNZ_d48(x, rounding, ctxnull)
+        // |x| >= 10^6: the result overflows (x > 0) or underflows to 0 (x < 0).
+        if (d128_sciExp(x) >= 6) {
+            return if (d128_signFlag(x)) finalizeUnderflowFullySwamped(false, rounding, ctxnull)
+            else finalizeOverflow_ctxnull(false, rounding, ctxnull)
+        }
+        val d = unpackedFromD128(x)
+        val r = if (isExp10) multiPrecisionExp10_128(d) else multiPrecisionExp128(d)
+        return roundUnroundedResult_ctxnull(r, rounding, ctxnull)
     }
     if (d128_isNAN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)

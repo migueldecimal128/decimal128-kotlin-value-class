@@ -438,7 +438,12 @@ internal fun fivesUpTo_128(loIn: Long, hiIn: Long, limit: Int): Int {
     return c
 }
 
+// A caller whose rounding direction is a variable: ties to even takes
+// d128_divide_tte's word paths, every other direction the general body.
 internal fun d128_divide_rnd(x: Decimal128, y: Decimal128, rnd: Int): Decimal128 {
+    if (rnd == ROUND_TIES_TO_EVEN) {
+        return d128_divide_tte(x, y)
+    }
     return d128_divide_rnd_ctxnull(x, y, rnd, null)
 }
 

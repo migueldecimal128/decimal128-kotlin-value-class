@@ -78,6 +78,12 @@ internal fun d128_subtract_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: I
             return Decimal128((diff xor borrowMask) - borrowMask, xHi xor (borrowMask and (1L shl 49)))
         }
     }
+    if (rounding == ROUND_TIES_TO_EVEN && ctxnull == null) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_subtract_tte. Its inline test (one exponent, opposite
+        // signs) is not the one above, and its word paths assume that test missed.
+        return d128_subtract_tte(x, y)
+    }
     if (rounding >= ROUND_05_UP) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_subtractViaTowardZero_ctxnull(x, y, rounding, ctxnull)

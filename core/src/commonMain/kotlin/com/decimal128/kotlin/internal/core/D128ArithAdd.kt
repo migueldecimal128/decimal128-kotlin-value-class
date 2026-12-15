@@ -387,6 +387,11 @@ internal fun d128_add_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, c
         val carry = if (lo.toULong() < xLo.toULong()) 1L else 0L
         return Decimal128(lo, xHi + carry)
     }
+    if (rounding == ROUND_TIES_TO_EVEN && ctxnull == null) {
+        // A caller whose rounding direction is a variable: ties to even without a
+        // context takes d128_add_tte's word paths (its inline test is the one above).
+        return d128_add_slow_tte(x, y)
+    }
     if (rounding >= ROUND_05_UP) {
         // Checked here, not in the slow entry, so that entry stays as it was.
         return d128_addViaTowardZero_ctxnull(x, y, rounding, ctxnull)

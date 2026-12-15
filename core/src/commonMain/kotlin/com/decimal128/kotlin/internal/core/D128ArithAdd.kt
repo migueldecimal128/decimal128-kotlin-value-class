@@ -100,6 +100,14 @@ internal fun addSub_slow_tte(x: Decimal128, y: Decimal128, isSub: Boolean): Deci
         val bl = if (swap) xl else yl
         val ah = if (swap) yh else xh
         val bh = if (swap) xh else yh
+        // A zero a with b not zero: the exact sum is b as it is, whose exponent is the
+        // smaller, the preferred one (a zero line plus an amount, as in the tax
+        // application). Tested here, where only the gap path pays for it, and not on
+        // entry, where every slow add and subtract would. Two zeros go on below: the
+        // difference gives +0 for opposite signs, and the sum keeps a shared sign.
+        if (al == 0L && bl != 0L) {
+            return Decimal128(bl, bh)
+        }
         val gap = (ah shr 50) - (bh shr 50)
         if (gap <= 19L) {
             val p10 = pow10_128_dw0(gap.toInt())

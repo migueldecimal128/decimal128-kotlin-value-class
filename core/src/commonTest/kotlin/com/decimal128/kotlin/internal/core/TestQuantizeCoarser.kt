@@ -153,4 +153,62 @@ class TestQuantizeCoarser {
         }
         assertTrue(entry > 100_000, "too few one-word entry cases: $entry")
     }
+
+    // One-word coefficients of 2^63 and above -- the top bit set, which a signed
+    // divide would get wrong -- at changes of quantum 15 to 19 (d = 19 always among
+    // them), through the slow function's coarser path and through the entry, against
+    // the general body: random words, 2^63, 2^64 - 1, and multiples of a power of
+    // ten above 2^63, -1, 0 and +1. Half the cases put y's quantum below -6143, where
+    // the entry passes a one-word coefficient on to the coarser path.
+    @Test
+    fun topBitWordsMatchGeneral() {
+        val dirs = intArrayOf(
+            ROUND_TIES_TO_EVEN, ROUND_TIES_TO_AWAY, ROUND_TOWARD_ZERO,
+            ROUND_TOWARD_POSITIVE, ROUND_TOWARD_NEGATIVE, ROUND_AWAY_FROM_ZERO,
+        )
+        val words = ArrayList<Long>()
+        words.add(Long.MIN_VALUE)
+        words.add(-1L)
+        repeat(20_000) {
+            words.add(rnd64() or Long.MIN_VALUE)
+        }
+        // multiples of powers of ten at and above 2^63, and their neighbors
+        for (m in longArrayOf(
+            10_000_000_000_000_000_000uL.toLong(), 18_000_000_000_000_000_000uL.toLong(),
+            9_300_000_000_000_000_000uL.toLong(), 18_446_744_070_000_000_000uL.toLong(), 18_446_744_073_709_000_000uL.toLong(),
+        )) {
+            for (dlt in -1L..1L) {
+                words.add(m + dlt)
+            }
+        }
+        var checked = 0
+        for (w in words) {
+            for (d in 15..19) {
+                val qy = if (rndN(2) == 0) rndN(80) - 40 else -6157 + rndN(14)
+                val qx = qy - d
+                val sign = if (rndN(2) != 0) 1L shl 49 else 0L
+                val x = Decimal128(w, (qx.toLong() shl 50) or sign)
+                val y = Decimal128(rndN(1000).toLong(), qy.toLong() shl 50)
+                if (w >= 0L) {
+                    continue
+                }
+                for (dir in dirs) {
+                    val want = Context(dir)
+                    val b = d128_quantize_general_rnd_ctxnull(x, y, dir, want)
+                    val gotSlow = Context(dir)
+                    val a = d128_quantize_slow_rnd_ctxnull(x, y, dir, gotSlow)
+                    val gotEntry = Context(dir)
+                    val e = d128_quantize_rnd_ctxnull(x, y, dir, gotEntry)
+                    if (!same(a, b) || gotSlow.flags != want.flags || !same(e, b) || gotEntry.flags != want.flags) {
+                        fail("quantize(${d128_format(x, FORMAT_AUTO)}, ${d128_format(y, FORMAT_AUTO)}) ${description(dir)}: " +
+                            "slow ${d128_format(a, FORMAT_AUTO)}, entry ${d128_format(e, FORMAT_AUTO)}, general ${d128_format(b, FORMAT_AUTO)}")
+                    }
+                }
+                if (d == 19 && qy < -6143) {
+                    checked++
+                }
+            }
+        }
+        assertTrue(checked > 5_000, "too few d = 19 cases below -6143: $checked")
+    }
 }

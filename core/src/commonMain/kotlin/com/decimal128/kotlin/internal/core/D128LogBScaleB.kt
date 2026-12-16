@@ -20,7 +20,6 @@ import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
 import com.decimal128.kotlin.internal.primitive.recip5_64_m
 import com.decimal128.kotlin.internal.primitive.recip5_64_s
-import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 
@@ -298,9 +297,10 @@ private fun quantizeCoarser_ctxnull(x: Decimal128, qTarget: Int, d: Int, roundin
     val h0: Long
     val h1: Long
     if (c1 == 0L && d <= 19) {
-        // One word: the hardware divide.
+        // One word: the entry's reciprocal multiply (c0 ushr d times the
+        // reciprocal of 5^d), exact for every word up to 2^64 - 1.
         val p = pow10_128_dw0(d)
-        q0 = udiv_64_64x64(c0, p)
+        q0 = umulHi_64_64x64(c0 ushr d, recip5_64_m(d)) ushr recip5_64_s(d)
         r0 = c0 - q0 * p
         h0 = p ushr 1
         h1 = 0L

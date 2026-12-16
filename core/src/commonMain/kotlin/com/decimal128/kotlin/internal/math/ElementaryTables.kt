@@ -3,7 +3,7 @@
 package com.decimal128.kotlin.internal.math
 
 // The constants of the elementary functions, least significant word first, generated
-// from decimal128-c 08ba2cd by a script: core/include/FixedPointTables.h (which
+// from decimal128-c 670cf10 by a script: core/include/FixedPointTables.h (which
 // decimal128-c-libbid 7180e91's make_fixed_tables.py wrote), and the tables of
 // core/src/MultiPrecisionElementary.c with PowerOfTenReciprocals192.inc. Do not edit by
 // hand. The 16-bit tables are Ints here. No caller writes an element.
@@ -17,6 +17,20 @@ internal val FIXED_LN10: LongArray = longArrayOf(
 internal val FIXED_LN2: LongArray = longArrayOf(
     0x8a0d175b8baafa2cuL.toLong(), 0x40f343267298b62duL.toLong(), 0xc9e3b39803f2f6afuL.toLong(),
     0xb17217f7d1cf79abuL.toLong(),
+)
+
+// 1 / ln 2, 511 fraction bits
+internal val FIXED_INVLN2_511: LongArray = longArrayOf(
+    0xc4bfaf0353df39b3uL.toLong(), 0xea90b9e60c4a909fuL.toLong(), 0x24d92f75c16be0b3uL.toLong(),
+    0xde1c43f755176cd6uL.toLong(), 0x8b25166cd1a13247uL.toLong(), 0xeb577aa8dd695a58uL.toLong(),
+    0xbe87fed0691d3e88uL.toLong(), 0xb8aa3b295c17f0bbuL.toLong(),
+)
+
+// 1 / ln 10, 512 fraction bits
+internal val FIXED_INVLN10_512: LongArray = longArrayOf(
+    0x37d15c696466d3dauL.toLong(), 0x8c671decfe9c6e5euL.toLong(), 0x4911aac96323250auL.toLong(),
+    0x3aa1277d0a0179f9uL.toLong(), 0x1d1f96a27bc7529euL.toLong(), 0x1f71a30122e4d101uL.toLong(),
+    0x9aadd557d699ee19uL.toLong(), 0x6f2dec549b9438cauL.toLong(),
 )
 
 // 10^-(16 j) is the row / 2^the shift, rounded down

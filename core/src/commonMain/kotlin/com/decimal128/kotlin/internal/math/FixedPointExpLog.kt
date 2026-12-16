@@ -4,15 +4,18 @@ package com.decimal128.kotlin.internal.math
 
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
+import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 
-// Fixed-point exp and ln, for pow (D128PowFixedPoint). Words are least significant
-// first. Products keep the high words and drop the rest, so each is low by less than one
-// last bit. A port of decimal128-c's FixedPointExpLog.h, copied there from
-// decimal128-c-libbid 7180e91 (src/bid_fixed.h and src/bid_explog.h); only expFixed
-// differs from libbid: it returns the digits, the exponent and whether the fraction is
-// above a half, which the caller rounds, instead of a BID value.
+// Fixed-point exp and ln, for pow (D128PowFixedPoint) and the elementary functions
+// (FixedPointElementary). Words are least significant first. Products keep the high words
+// and drop the rest, so each is low by less than one last bit. A port of decimal128-c's
+// FixedPointExpLog.h, copied there from decimal128-c-libbid 7180e91 (src/bid_fixed.h and
+// src/bid_explog.h); only expFixed differs from libbid: it returns the digits, the
+// exponent and whether the fraction is above a half, which the caller rounds, instead of a
+// BID value. fixedDivide128ByWord and fixedUnitOverTen (the C's u128_div64 and
+// fixed_unitOverTen) are decimal128-c's.
 //
 // In Kotlin: a three-word fraction (the C's F3) is a LongArray(3); the functions that
 // make one write it into an array the caller passes (which may be one of the operands:
@@ -52,7 +55,7 @@ private fun borrowOfDifference(a: Long, b: Long, difference: Long): Long {
  * The high word of the 128-bit x * y + p + q (which cannot overflow 128 bits); its low
  * word is x * y + p + q.
  */
-private fun multiplyAddHigh(x: Long, y: Long, p: Long, q: Long): Long {
+internal fun multiplyAddHigh(x: Long, y: Long, p: Long, q: Long): Long {
     val lo = x * y
     var hi = umulHi_64_64x64(x, y)
     val s = lo + p
@@ -65,7 +68,7 @@ private fun multiplyAddHigh(x: Long, y: Long, p: Long, q: Long): Long {
 // MARK: - Three-word fractions (the C's F3)
 
 /** r = a + b; returns the carry out (the C's f3_add). */
-private fun f3Add(r: LongArray, a: LongArray, b: LongArray): Long {
+internal fun f3Add(r: LongArray, a: LongArray, b: LongArray): Long {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -85,7 +88,7 @@ private fun f3Add(r: LongArray, a: LongArray, b: LongArray): Long {
 }
 
 /** r = a - b, modulo 2^192 (the C's f3_sub). */
-private fun f3Sub(r: LongArray, a: LongArray, b: LongArray) {
+internal fun f3Sub(r: LongArray, a: LongArray, b: LongArray) {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -103,7 +106,7 @@ private fun f3Sub(r: LongArray, a: LongArray, b: LongArray) {
 }
 
 /** r = the high 192 bits of a * b (the C's f3_mul). */
-private fun f3Multiply(r: LongArray, a: LongArray, b: LongArray) {
+internal fun f3Multiply(r: LongArray, a: LongArray, b: LongArray) {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -209,7 +212,7 @@ internal fun wordsNegate(a: LongArray, n: Int) {
  * c * 10^q for c < 10^34 and -80 <= q < 0, as p / 2^(the return value) (the C's
  * words_decimal); p has seven words.
  */
-private fun wordsDecimal(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
+internal fun wordsDecimal(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
     val j = (15 - q) shr 4
     val m = fixedPowerOfTenLow(16 * j + q)
     val cw = LongArray(3)
@@ -221,10 +224,50 @@ private fun wordsDecimal(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
     return FIXED_P10_SHIFT[j]
 }
 
+/**
+ * |c * 10^q|, below 10^18 and at least 10^-35, into o as 256 fraction bits and an integer
+ * word (the C's toFixed).
+ */
+internal fun toFixed(o: LongArray, cLo: Long, cHi: Long, q: Int) {
+    if (q >= 0) {
+        o[0] = 0L
+        o[1] = 0L
+        o[2] = 0L
+        o[3] = 0L
+        o[4] = cLo * fixedPowerOfTenLow(q)
+    } else {
+        val p = LongArray(7)
+        val sh = wordsDecimal(p, cLo, cHi, q)
+        wordsShiftRight(o, 5, p, 7, sh - 256)
+    }
+}
+
+/** floor((aHi:aLo) / d), d nonzero, into out {low, high} (the C's u128_div64). */
+internal fun fixedDivide128ByWord(out: LongArray, aLo: Long, aHi: Long, d: Long) {
+    val hi = udiv_64_64x64(aHi, d)
+    out[0] = divide128By64(aHi - hi * d, aLo, d)
+    out[1] = hi
+}
+
+/**
+ * floor((2^128 - 1) / 10^m), m from 1 to 38, into out {low, high}: 10^-m in 128 fraction
+ * bits, low by less than a bit (the C's fixed_unitOverTen).
+ */
+internal fun fixedUnitOverTen(out: LongArray, m: Int) {
+    out[0] = -1L
+    out[1] = -1L
+    var k = m
+    if (k > 19) {
+        fixedDivide128ByWord(out, out[0], out[1], fixedPowerOfTenLow(19))
+        k -= 19
+    }
+    fixedDivide128ByWord(out, out[0], out[1], fixedPowerOfTenLow(k))
+}
+
 // MARK: - exp
 
 /** The k of expCore when it gives no result. */
-private const val NO_EXPONENT: Long = Long.MIN_VALUE
+internal const val NO_EXPONENT: Long = Long.MIN_VALUE
 
 /**
  * e^x for |x| = o, at most 14200, as y 10^k: y (three words, into y) has 188 fraction
@@ -232,7 +275,7 @@ private const val NO_EXPONENT: Long = Long.MIN_VALUE
  * returns k, or NO_EXPONENT (never in practice) when r is not below ln 10 as computed. o
  * has 256 fraction bits and an integer word; expCore overwrites it.
  */
-private fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
+internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
     var whole = o[4]
     if (neg) { // x, rounded down
         whole = -whole - (if ((o[0] or o[1] or o[2] or o[3]) != 0L) 1L else 0L)
@@ -338,12 +381,12 @@ private val TWO_TO_MINUS_64: Double = Double.fromBits((1023L - 64L) shl 52)
 internal value class ExpFixedResult(val zLo: Long, val zHi: Long, val aboveHalf: Boolean, val e10: Int)
 
 /**
- * The same times 10^n, as its 34 digits z * 10^e10 and whether the fraction after z is above
- * a half; the error is below 2^-window of a unit. null when that does not decide the rounding,
- * or near the ends of the range. (decimal128-c-libbid's expm1 also subtracts 1 here; nothing
- * in this library does.)
+ * The same times 10^n or, when less1, minus 1, as its 34 digits z * 10^e10 and whether the
+ * fraction after z is above a half; the error is below 2^-window of a unit. With less1 the
+ * result must be at least 10^33 (x at least 77). null when that does not decide the
+ * rounding, or near the ends of the range.
  */
-internal fun expFixed(o: LongArray, neg: Boolean, n: Int, window: Int): ExpFixedResult? {
+internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window: Int): ExpFixedResult? {
     val y = LongArray(3)
     val kk = expCore(o, neg, y)
     if (kk == NO_EXPONENT) {
@@ -352,11 +395,31 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, window: Int): ExpFixed
     val k = kk.toInt()
     val w = LongArray(5)
     wordsMultiply(w, 0, y, 3, longArrayOf(fixedPowerOfTenLow(33), fixedPowerOfTenHigh(33)), 2)
-    val zHi = (w[3] ushr 60) or (w[4] shl 4)
-    val zLo = (w[2] ushr 60) or (w[3] shl 4)
-    val frHi = (w[2] shl 4) or (w[1] ushr 60)
-    val frLo = (w[1] shl 4) or (w[0] ushr 60)
-    // gap = 2^(128 - window), half = 2^127; window is from 1 to 127 (42 here).
+    var zHi = (w[3] ushr 60) or (w[4] shl 4)
+    var zLo = (w[2] ushr 60) or (w[3] shl 4)
+    var frHi = (w[2] shl 4) or (w[1] ushr 60)
+    var frLo = (w[1] shl 4) or (w[0] ushr 60)
+    if (less1) {
+        if (k < 33) {
+            return null
+        }
+        // 1 is 10^(33 - k) of a unit: the whole unit at k = 33, a fraction of 128 bits up to
+        // k = 71, and beyond that below the error.
+        val one = LongArray(2)
+        if (k == 33) {
+            zHi -= if (zLo == 0L) 1L else 0L
+            zLo -= 1L
+        } else if (k - 33 <= 38) {
+            fixedUnitOverTen(one, k - 33)
+        }
+        if (isBelow128(frLo, frHi, one[0], one[1])) {
+            zHi -= if (zLo == 0L) 1L else 0L
+            zLo -= 1L
+        }
+        frHi = frHi - one[1] - (if (unsignedLT(frLo, one[0])) 1L else 0L)
+        frLo -= one[0]
+    }
+    // gap = 2^(128 - window), half = 2^127; window is from 1 to 127 (42 or 74 here).
     val gapBit = 128 - window
     val gapLo = if (gapBit < 64) (1L shl gapBit) else 0L
     val gapHi = if (gapBit < 64) 0L else (1L shl (gapBit - 64))
@@ -386,7 +449,7 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, window: Int): ExpFixed
 }
 
 /** The unsigned 128-bit (aHi:aLo) < (bHi:bLo). */
-private fun isBelow128(aLo: Long, aHi: Long, bLo: Long, bHi: Long): Boolean {
+internal fun isBelow128(aLo: Long, aHi: Long, bLo: Long, bHi: Long): Boolean {
     return if (aHi != bHi) unsignedLT(aHi, bHi) else unsignedLT(aLo, bLo)
 }
 

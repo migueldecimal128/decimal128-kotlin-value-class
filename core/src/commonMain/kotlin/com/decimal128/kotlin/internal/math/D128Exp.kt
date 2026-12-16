@@ -23,10 +23,11 @@ import com.decimal128.kotlin.internal.core.ROUND_05_UP
 import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 
-// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in multiple
-// precision to as many digits as the rounding needs (MultiPrecisionElementary, Go's
-// math/decimal method), then rounded once: correctly rounded in every rounding
-// direction.
+// exp(x) = e^x and exp10(x) = 10^x. A finite non-zero x is computed in fixed point
+// first (FixedPointElementary, decimal128-c-libbid's method), which decides nearly every
+// result; the rest are computed in multiple precision to as many digits as the rounding
+// needs (MultiPrecisionElementary, Go's math/decimal method). Either way the result is
+// rounded once: correctly rounded in every rounding direction.
 
 internal fun d128_exp_tte(x: Decimal128): Decimal128 {
     return d128_exp_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
@@ -82,6 +83,10 @@ private fun expDispatch(x: Decimal128, isExp10: Boolean, rounding: Int, ctxnull:
         if (d128_sciExp(x) >= 6) {
             return if (d128_signFlag(x)) finalizeUnderflowFullySwamped(false, rounding, ctxnull)
             else finalizeOverflow_ctxnull(false, rounding, ctxnull)
+        }
+        val fixed = if (isExp10) fixedPointExp10(x, rounding, ctxnull) else fixedPointExp(x, rounding, ctxnull)
+        if (fixed != null) {
+            return fixed
         }
         val d = unpackedFromD128(x)
         val r = if (isExp10) multiPrecisionExp10_128(d) else multiPrecisionExp128(d)

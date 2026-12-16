@@ -26,10 +26,11 @@ import com.decimal128.kotlin.internal.core.ROUND_05_UP
 import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 
-// Natural log and base-10 log. A finite x above zero is computed in multiple
-// precision to as many digits as the rounding needs (MultiPrecisionElementary, Go's
-// math/decimal method), then rounded once: correctly rounded in every rounding
-// direction.
+// Natural log and base-10 log. A finite x above zero is computed in fixed point first
+// (FixedPointElementary, decimal128-c-libbid's method), which decides nearly every result;
+// the rest are computed in multiple precision to as many digits as the rounding needs
+// (MultiPrecisionElementary, Go's math/decimal method). Either way the result is rounded
+// once: correctly rounded in every rounding direction.
 
 internal fun d128_ln_tte(x: Decimal128): Decimal128 {
     return d128_ln_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
@@ -105,6 +106,10 @@ private fun logDispatch(x: Decimal128, isLog10: Boolean, rounding: Int, ctxnull:
 // ln(x) or log10(x) for a finite x above zero, rounded once into Decimal128. ln(1) = 0
 // is the one exact natural log; log10's exact results take the fast path above.
 private fun logImplFNZ(x: Decimal128, isLog10: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
+    val fixed = fixedPointLog(x, if (isLog10) FIXED_POINT_BASE_10 else FIXED_POINT_BASE_E, rounding, ctxnull)
+    if (fixed != null) {
+        return fixed
+    }
     return roundUnroundedResult_ctxnull(multiPrecisionLog128(unpackedFromD128(x), isLog10), rounding, ctxnull)
 }
 

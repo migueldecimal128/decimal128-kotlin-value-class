@@ -169,7 +169,7 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
     }
     wordsShiftRight(o, 5, w, 11, shift - 256)
 
-    val r = expFixed(o, neg, 0, 42) ?: return null
+    val r = expFixed(o, neg, 0, false, 42) ?: return null
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of the two.
     val coeff = fromLoHi_128_64x64(r.zLo, r.zHi)
     return finalize_128_ctxnull(

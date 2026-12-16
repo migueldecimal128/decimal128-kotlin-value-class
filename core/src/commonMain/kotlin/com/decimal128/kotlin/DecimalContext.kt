@@ -64,6 +64,14 @@ class DecimalContext(rounding: Rounding = Rounding.TIES_TO_EVEN) {
         val d = d128_parse_ctx(text, core) ?: return Decimal128.NAN
         return d
     }
+
+    /**
+     * Returns `n * 10^qExp`, with [n] the signed coefficient and [qExp] the quantum exponent, as
+     * `Decimal128.fromInt64QExp` does. A [qExp] outside -6176..6111 is `scaleB` of [n]: rounded
+     * by this context's direction, with `OVERFLOW`, `UNDERFLOW` and `INEXACT` recorded into this
+     * context as `scaleB` records them. In range nothing is recorded.
+     */
+    fun fromInt64QExp(n: Long, qExp: Int): Decimal128 = d128_fromInt64QExp_ctxnull(n, qExp, core)
 }
 
 // MARK: - Arithmetic on the context (modifier-as-receiver)

@@ -45,6 +45,26 @@ internal fun d128_logB_ctxnull(x: Decimal128, ctxnull: Context?): Decimal128 {
     return ctxNanOperand1_ctxnull(ctxnull, x)
 }
 
+// Returns `n * 10^qExp`: n is the signed coefficient and qExp the quantum
+// exponent, as a Parquet or SQL DECIMAL(p, s) value gives them with qExp = -s.
+// Every Long fits in the 34-digit coefficient, so a qExp in -6176..6111 packs
+// the two fields exactly, keeping qExp as the quantum, and signals nothing. A
+// qExp outside that range gives `scaleB(n, qExp)`: the value rounded in ctx's
+// rounding direction (ties to even when ctxnull is null), with overflow,
+// underflow and inexact signaled as scaleB signals them. A zero n gives +0,
+// never -0.
+internal fun d128_fromInt64QExp_ctxnull(n: Long, qExp: Int, ctxnull: Context?): Decimal128 {
+    // Two's-complement negation of the bits, read as unsigned, so Long.MIN_VALUE
+    // gives the magnitude 2^63.
+    val mask = n shr 63
+    val magnitude = (n xor mask) - mask
+    val signBit = mask and (1L shl 49)
+    if (qExp >= -6176 && qExp <= 6111) {
+        return Decimal128(magnitude, (qExp.toLong() shl 50) or signBit)
+    }
+    return d128_scaleB_ctxnull(Decimal128(magnitude, signBit), qExp, ctxnull)
+}
+
 // Returns `x * 10^pow10Delta`, rounded as needed within `ctx`.
 //
 // Equivalent to IEEE 754-2019 Section 5.3.3 `scaleB`.

@@ -220,6 +220,16 @@ value class Decimal128 internal constructor(
          * IEEE/GDAS parse semantics (rounding + flags) use `DecimalContext.parseOrNaN`.
          */
         fun parseOrNaN(text: String): Decimal128 = d128_parseOrNaN(text)
+
+        /**
+         * Returns `n * 10^qExp`, with [n] the signed coefficient and [qExp] the quantum exponent:
+         * `fromInt64QExp(1234, -2)` is 12.34 with quantum 0.01. A DECIMAL(p, s) column gives
+         * `qExp = -s`. For a [qExp] in -6176..6111 the result is exact and keeps [qExp] as its
+         * quantum; outside that range it is `scaleB` of [n], ties to even, with no flag tracking.
+         * A zero [n] gives +0. For flag tracking and other rounding directions use
+         * `DecimalContext.fromInt64QExp`.
+         */
+        fun fromInt64QExp(n: Long, qExp: Int): Decimal128 = d128_fromInt64QExp_ctxnull(n, qExp, null)
     }
 }
 

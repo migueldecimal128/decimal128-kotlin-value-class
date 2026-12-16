@@ -12,6 +12,7 @@ import com.decimal128.kotlin.internal.core.digitLen_u128
 import com.decimal128.kotlin.internal.core.finalize_128_ctxnull
 import com.decimal128.kotlin.internal.core.pow10w
 import com.decimal128.kotlin.internal.primitive.RESIDUE_GT_HALF
+import com.decimal128.kotlin.internal.primitive.U128
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
 import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
@@ -198,15 +199,28 @@ internal fun fixedPointExp(x: Decimal128, rounding: Int, ctxnull: Context?): Dec
     return roundFixed(false, r.zLo, r.zHi, r.aboveHalf, r.e10, rounding, ctxnull)
 }
 
-/** 10^x for a finite nonzero x (the C's fixedPointExp10). */
+/**
+ * 10^x for a finite nonzero x (the C's fixedPointExp10). A whole x gives its exact power of
+ * ten, with the preferred exponent 0 (IEEE 754-2019 9.2.2) or as near to it as 34 digits
+ * allow.
+ */
 internal fun fixedPointExp10(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128? {
     val a = fixedOperand(x)
     if ((a.sci > 3) || (a.sci < -35)) {
         return null
     }
-    // A whole x is the only exact one, and there is no half way: the caller's.
-    if ((a.sci >= 0) && (wholeNumber(a.cLo, a.cHi, a.q) != NOT_A_WHOLE_NUMBER)) {
-        return null
+    // A whole x is the only exact one, and there is no half way.
+    if (a.sci >= 0) {
+        val w = wholeNumber(a.cLo, a.cHi, a.q)
+        if (w != NOT_A_WHOLE_NUMBER) {
+            val n = if (a.neg) -w.toInt() else w.toInt()
+            if ((n < -6176) || (n > 6144)) {
+                return null
+            }
+            // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34 digits allow.
+            val zeros = if (n <= 0) 0 else (if (n < 33) n else 33)
+            return Decimal128(false, n - zeros, U128(fixedPowerOfTenLow(zeros), fixedPowerOfTenHigh(zeros)))
+        }
     }
     val o = LongArray(5)
     toFixed(o, a.cLo, a.cHi, a.q)

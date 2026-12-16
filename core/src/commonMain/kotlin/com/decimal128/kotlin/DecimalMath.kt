@@ -41,6 +41,24 @@ import com.decimal128.kotlin.internal.math.d128_pow_rnd
 import com.decimal128.kotlin.internal.math.d128_pown_rnd
 import com.decimal128.kotlin.internal.math.d128_rootn_rnd
 import com.decimal128.kotlin.internal.math.d128_compound_rnd
+import com.decimal128.kotlin.internal.math.d128_exp2_ctx
+import com.decimal128.kotlin.internal.math.d128_exp2_rnd
+import com.decimal128.kotlin.internal.math.d128_exp2_tte
+import com.decimal128.kotlin.internal.math.d128_exp2m1_ctx
+import com.decimal128.kotlin.internal.math.d128_exp2m1_rnd
+import com.decimal128.kotlin.internal.math.d128_exp2m1_tte
+import com.decimal128.kotlin.internal.math.d128_hypot_ctx
+import com.decimal128.kotlin.internal.math.d128_hypot_rnd
+import com.decimal128.kotlin.internal.math.d128_hypot_tte
+import com.decimal128.kotlin.internal.math.d128_log2_ctx
+import com.decimal128.kotlin.internal.math.d128_log2_rnd
+import com.decimal128.kotlin.internal.math.d128_log2_tte
+import com.decimal128.kotlin.internal.math.d128_powr_ctx
+import com.decimal128.kotlin.internal.math.d128_powr_rnd
+import com.decimal128.kotlin.internal.math.d128_powr_tte
+import com.decimal128.kotlin.internal.math.d128_rsqrt_ctx
+import com.decimal128.kotlin.internal.math.d128_rsqrt_rnd
+import com.decimal128.kotlin.internal.math.d128_rsqrt_tte
 import com.decimal128.kotlin.internal.core.*
 
 // Computational operations beyond the four basic operators, at all three rung
@@ -55,6 +73,18 @@ import com.decimal128.kotlin.internal.core.*
 /** The square root, rounded ties-to-even. */
 fun Decimal128.sqrt(): Decimal128 =
     d128_sqrt_tte(this)
+
+/**
+ * The reciprocal square root (`1 / sqrt x`), rounded ties-to-even (IEEE 754 `rSqrt`). Correctly
+ * rounded in every rounding direction.
+ */
+fun Decimal128.rSqrt(): Decimal128 = d128_rsqrt_tte(this)
+
+/**
+ * `sqrt(this^2 + other^2)` without overflow or underflow in between, rounded ties-to-even (IEEE 754
+ * `hypot`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.hypot(other: Decimal128): Decimal128 = d128_hypot_tte(this, other)
 
 // MARK: - Square (bare)
 
@@ -85,6 +115,12 @@ fun Decimal128.exp(): Decimal128 = d128_exp_tte(this)
 fun Decimal128.exp10(): Decimal128 = d128_exp10_tte(this)
 
 /**
+ * 2 raised to this value (`2^x`), rounded ties-to-even (IEEE 754 `exp2`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.exp2(): Decimal128 = d128_exp2_tte(this)
+
+/**
  * The natural logarithm (`ln x`), rounded ties-to-even. Correctly rounded in every rounding
  * direction.
  */
@@ -95,6 +131,12 @@ fun Decimal128.ln(): Decimal128 = d128_ln_tte(this)
  * direction.
  */
 fun Decimal128.log10(): Decimal128 = d128_log10_tte(this)
+
+/**
+ * The base-2 logarithm (`log2 x`), rounded ties-to-even (IEEE 754 `log2`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.log2(): Decimal128 = d128_log2_tte(this)
 
 /**
  * The natural logarithm of one plus this value (`ln(1 + x)`), accurate for x near 0 where computing
@@ -128,6 +170,12 @@ fun Decimal128.expm1(): Decimal128 = d128_expm1_tte(this)
  */
 fun Decimal128.exp10m1(): Decimal128 = d128_exp10m1_tte(this)
 
+/**
+ * 2 raised to this value, minus one (`2^x - 1`), rounded ties-to-even (IEEE 754 `exp2m1`).
+ * Correctly rounded in every rounding direction.
+ */
+fun Decimal128.exp2m1(): Decimal128 = d128_exp2m1_tte(this)
+
 // MARK: - Power (integer exponent, bare)
 
 /**
@@ -142,6 +190,13 @@ fun Decimal128.pow(n: Int): Decimal128 = d128_pown_tte(this, n)
  * Correctly rounded in every rounding direction.
  */
 fun Decimal128.pow(exponent: Decimal128): Decimal128 = d128_pow_tte(this, exponent)
+
+/**
+ * This value raised to the decimal power `exponent` as `exp(exponent * log(this))`, rounded
+ * ties-to-even (IEEE 754 `powr`): a negative base yields NaN (`INVALID_OPERATION`), as do `powr(0,
+ * 0)`, `powr(inf, 0)` and `powr(1, inf)`. Correctly rounded in every rounding direction.
+ */
+fun Decimal128.powr(exponent: Decimal128): Decimal128 = d128_powr_tte(this, exponent)
 
 // MARK: - Root (integer degree, bare)
 
@@ -206,6 +261,18 @@ fun Decimal128.logB(): Decimal128 =
 fun DecimalContext.sqrt(x: Decimal128): Decimal128 =
     d128_sqrt_ctx(x, core)
 
+/**
+ * `1 / sqrt x` (IEEE 754 `rSqrt`), flag-tracked through this context. Correctly rounded in every
+ * rounding direction.
+ */
+fun DecimalContext.rSqrt(x: Decimal128): Decimal128 = d128_rsqrt_ctx(x, core)
+
+/**
+ * `sqrt(x^2 + y^2)` (IEEE 754 `hypot`), flag-tracked through this context. Correctly rounded in
+ * every rounding direction.
+ */
+fun DecimalContext.hypot(x: Decimal128, y: Decimal128): Decimal128 = d128_hypot_ctx(x, y, core)
+
 /** `x^2` (`x * x`), rounded and flag-tracked through this context. */
 fun DecimalContext.square(x: Decimal128): Decimal128 =
     d128_square_ctx(x, core)
@@ -228,6 +295,11 @@ fun DecimalContext.exp(x: Decimal128): Decimal128 = d128_exp_ctx(x, core)
 fun DecimalContext.exp10(x: Decimal128): Decimal128 = d128_exp10_ctx(x, core)
 
 /**
+ * `2^x`, flag-tracked through this context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.exp2(x: Decimal128): Decimal128 = d128_exp2_ctx(x, core)
+
+/**
  * `ln x`, flag-tracked through this context. Correctly rounded in every rounding direction.
  */
 fun DecimalContext.ln(x: Decimal128): Decimal128 = d128_ln_ctx(x, core)
@@ -236,6 +308,11 @@ fun DecimalContext.ln(x: Decimal128): Decimal128 = d128_ln_ctx(x, core)
  * `log10 x`, flag-tracked through this context. Correctly rounded in every rounding direction.
  */
 fun DecimalContext.log10(x: Decimal128): Decimal128 = d128_log10_ctx(x, core)
+
+/**
+ * `log2 x`, flag-tracked through this context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.log2(x: Decimal128): Decimal128 = d128_log2_ctx(x, core)
 
 /**
  * `ln(1 + x)`, flag-tracked through this context. Correctly rounded in every rounding direction.
@@ -263,6 +340,11 @@ fun DecimalContext.expm1(x: Decimal128): Decimal128 = d128_expm1_ctx(x, core)
 fun DecimalContext.exp10m1(x: Decimal128): Decimal128 = d128_exp10m1_ctx(x, core)
 
 /**
+ * `2^x - 1`, flag-tracked through this context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.exp2m1(x: Decimal128): Decimal128 = d128_exp2m1_ctx(x, core)
+
+/**
  * `x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every
  * rounding direction.
  */
@@ -274,6 +356,13 @@ fun DecimalContext.pow(x: Decimal128, n: Int): Decimal128 = d128_pown_ctx(x, n, 
  */
 fun DecimalContext.pow(x: Decimal128, exponent: Decimal128): Decimal128 =
     d128_pow_ctx(x, exponent, core)
+
+/**
+ * `x^exponent` as `exp(exponent * log(x))` (IEEE 754 `powr`), flag-tracked. Correctly rounded in
+ * every rounding direction.
+ */
+fun DecimalContext.powr(x: Decimal128, exponent: Decimal128): Decimal128 =
+    d128_powr_ctx(x, exponent, core)
 
 /**
  * The `n`th root of `x` (IEEE 754 `rootn`), flag-tracked. Correctly rounded in every rounding
@@ -322,6 +411,18 @@ fun DecimalContext.logB(x: Decimal128): Decimal128 =
 fun Rounding.sqrt(x: Decimal128): Decimal128 =
     d128_sqrt_rnd(x, code)
 
+/**
+ * `1 / sqrt x` (IEEE 754 `rSqrt`), rounded in this direction. Correctly rounded in every rounding
+ * direction.
+ */
+fun Rounding.rSqrt(x: Decimal128): Decimal128 = d128_rsqrt_rnd(x, code)
+
+/**
+ * `sqrt(x^2 + y^2)` (IEEE 754 `hypot`), rounded in this direction. Correctly rounded in every
+ * rounding direction.
+ */
+fun Rounding.hypot(x: Decimal128, y: Decimal128): Decimal128 = d128_hypot_rnd(x, y, code)
+
 /** `a * b + c` (fused multiply-add) with a single rounding in this direction. */
 fun Rounding.fma(a: Decimal128, b: Decimal128, c: Decimal128): Decimal128 =
     d128_fma_rnd(a, b, c, code)
@@ -341,6 +442,11 @@ fun Rounding.exp(x: Decimal128): Decimal128 = d128_exp_rnd(x, code)
 fun Rounding.exp10(x: Decimal128): Decimal128 = d128_exp10_rnd(x, code)
 
 /**
+ * `2^x`, rounded in this direction. Correctly rounded in every rounding direction.
+ */
+fun Rounding.exp2(x: Decimal128): Decimal128 = d128_exp2_rnd(x, code)
+
+/**
  * `ln x`, rounded in this direction. Correctly rounded in every rounding direction.
  */
 fun Rounding.ln(x: Decimal128): Decimal128 = d128_ln_rnd(x, code)
@@ -349,6 +455,11 @@ fun Rounding.ln(x: Decimal128): Decimal128 = d128_ln_rnd(x, code)
  * `log10 x`, rounded in this direction. Correctly rounded in every rounding direction.
  */
 fun Rounding.log10(x: Decimal128): Decimal128 = d128_log10_rnd(x, code)
+
+/**
+ * `log2 x`, rounded in this direction. Correctly rounded in every rounding direction.
+ */
+fun Rounding.log2(x: Decimal128): Decimal128 = d128_log2_rnd(x, code)
 
 /**
  * `ln(1 + x)`, rounded in this direction. Correctly rounded in every rounding direction.
@@ -376,6 +487,11 @@ fun Rounding.expm1(x: Decimal128): Decimal128 = d128_expm1_rnd(x, code)
 fun Rounding.exp10m1(x: Decimal128): Decimal128 = d128_exp10m1_rnd(x, code)
 
 /**
+ * `2^x - 1`, rounded in this direction. Correctly rounded in every rounding direction.
+ */
+fun Rounding.exp2m1(x: Decimal128): Decimal128 = d128_exp2m1_rnd(x, code)
+
+/**
  * `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly rounded in
  * every rounding direction.
  */
@@ -387,6 +503,13 @@ fun Rounding.pow(x: Decimal128, n: Int): Decimal128 = d128_pown_rnd(x, n, code)
  */
 fun Rounding.pow(x: Decimal128, exponent: Decimal128): Decimal128 =
     d128_pow_rnd(x, exponent, code)
+
+/**
+ * `x^exponent` as `exp(exponent * log(x))` (IEEE 754 `powr`), rounded in this direction.
+ * Correctly rounded in every rounding direction.
+ */
+fun Rounding.powr(x: Decimal128, exponent: Decimal128): Decimal128 =
+    d128_powr_rnd(x, exponent, code)
 
 /**
  * The `n`th root of `x` (IEEE 754 `rootn`), rounded in this direction. Correctly rounded in every

@@ -16,6 +16,12 @@ import com.decimal128.kotlin.internal.interchange.d128_to_bid128
 import com.decimal128.kotlin.internal.math.d128_compound_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp10_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp10m1_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_exp2_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_exp2m1_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_hypot_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_log2_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_powr_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_rsqrt_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_expm1_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_ln_rnd_ctxnull
@@ -126,6 +132,18 @@ private fun digestCall(op: String, rng: DigestRng, mode: Int, ctx: Context): Dec
     if (op == "exp10m1") {
         return d128_exp10m1_rnd_ctxnull(digestDecimal(rng), mode, ctx)
     }
+    if (op == "exp2") {
+        return d128_exp2_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    }
+    if (op == "exp2m1") {
+        return d128_exp2m1_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    }
+    if (op == "log2") {
+        return d128_log2_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    }
+    if (op == "rsqrt") {
+        return d128_rsqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    }
     if (op == "ln") {
         return d128_ln_rnd_ctxnull(digestDecimal(rng), mode, ctx)
     }
@@ -168,6 +186,12 @@ private fun digestCall(op: String, rng: DigestRng, mode: Int, ctx: Context): Dec
     }
     if (op == "pow") {
         return d128_pow_rnd_ctxnull(x, y, mode, ctx)
+    }
+    if (op == "powr") {
+        return d128_powr_rnd_ctxnull(x, y, mode, ctx)
+    }
+    if (op == "hypot") {
+        return d128_hypot_rnd_ctxnull(x, y, mode, ctx)
     }
     if (op == "quantize") {
         return d128_quantize_rnd_ctxnull(x, y, mode, ctx)

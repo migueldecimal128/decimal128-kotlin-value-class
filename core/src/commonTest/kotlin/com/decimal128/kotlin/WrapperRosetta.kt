@@ -218,6 +218,10 @@ object WrapperRosetta {
         if (op == CanonicalOp.d128_log10p1_ctx) return unRnd(tc, ctx, { ctx.log10p1(it) }, { rnd.log10p1(it) })
         if (op == CanonicalOp.d128_expm1_ctx) return unRnd(tc, ctx, { ctx.expm1(it) }, { rnd.expm1(it) })
         if (op == CanonicalOp.d128_exp10m1_ctx) return unRnd(tc, ctx, { ctx.exp10m1(it) }, { rnd.exp10m1(it) })
+        if (op == CanonicalOp.d128_exp2_ctx) return unRnd(tc, ctx, { ctx.exp2(it) }, { rnd.exp2(it) })
+        if (op == CanonicalOp.d128_exp2m1_ctx) return unRnd(tc, ctx, { ctx.exp2m1(it) }, { rnd.exp2m1(it) })
+        if (op == CanonicalOp.d128_log2_ctx) return unRnd(tc, ctx, { ctx.log2(it) }, { rnd.log2(it) })
+        if (op == CanonicalOp.d128_rsqrt_ctx) return unRnd(tc, ctx, { ctx.rSqrt(it) }, { rnd.rSqrt(it) })
 
         // Round-to-integral (flag-tracked on the context, then the quiet directed
         // forms on the Rounding direction).
@@ -317,6 +321,16 @@ object WrapperRosetta {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             return Plan.DecRnd(ctx.pow(x, y), rnd.pow(x, y), true)
+        }
+        if (op == CanonicalOp.d128_powr_ctx) {
+            val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
+            val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
+            return Plan.DecRnd(ctx.powr(x, y), rnd.powr(x, y), true)
+        }
+        if (op == CanonicalOp.d128_hypot_ctx) {
+            val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
+            val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
+            return Plan.DecRnd(ctx.hypot(x, y), rnd.hypot(x, y), true)
         }
         if (op == CanonicalOp.d128_rootn_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")

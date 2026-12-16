@@ -23,8 +23,9 @@ import com.decimal128.kotlin.internal.primitive.urem_64_64x64
 // rounded evaluation built on it: a port of decimal128-c's MultiPrecisionElementary.c,
 // itself a port of Go's math/decimal (internal/decimal mp.go and elementary.go), so
 // that exp, log, log10, rootn, pow, pown and compound give Go's results bit for bit.
-// exp10, ln(1 + x), log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1, which Go does not
-// have, use the same evaluation.
+// exp10, ln(1 + x), log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1, which Go did not
+// have when this was ported, use the same evaluation; exp2, log2 and 2^x - 1 are ported
+// from Go's later expBaseDec, log2Dec and expm1Dec.
 //
 // Every operation takes its precision n, in 64-bit words, and truncates its result
 // toward zero to n words. An evaluation computes its value at 3 words, takes 37 digits
@@ -1953,7 +1954,9 @@ private const val EVALUATE_ROOTN = 7          // Go's evalRootn: the nth root of
 private const val EVALUATE_POW = 8            // Go's evalPow: (c * 10^e)^(+-c2 * 10^e2)
 private const val EVALUATE_EXP10 = 9          // not in Go: 10^(+-c * 10^e), as e^(x ln 10)
 private const val EVALUATE_LOG_ONE_PLUS = 10  // not in Go: |ln(1 + x)|, |log2(1 + x)| or |log10(1 + x)|
-private const val EVALUATE_EXP_MINUS_ONE = 11 // not in Go: |e^x - 1| or |10^x - 1|
+private const val EVALUATE_EXP_MINUS_ONE = 11 // not in Go: |e^x - 1|, |2^x - 1| or |10^x - 1|
+private const val EVALUATE_EXP2 = 12          // Go's evalExp with base 2: 2^(+-c * 10^e), as e^(x ln 2)
+private const val EVALUATE_LOG2 = 13          // Go's evalLog2: |log2(c * 10^e)|
 
 private val NO_NEAR = UnpackedDecimal(UNPACKED_FINITE, false, UNSIGNED_ZERO, 0)
 
@@ -1974,7 +1977,7 @@ private class Evaluation(val kind: Int) {
     // pow's |y| = exponentCoefficient * 10^exponentExponent
     var exponentCoefficient: UnsignedInt128 = UNSIGNED_ZERO
     var exponentExponent: Int = 0
-    var logBase: Int = 0 // EVALUATE_LOG_ONE_PLUS: 0 (e), 2 or 10; EVALUATE_EXP_MINUS_ONE: 0 (e) or 10
+    var logBase: Int = 0 // EVALUATE_LOG_ONE_PLUS and EVALUATE_EXP_MINUS_ONE: 0 (e), 2 or 10
     var operandBitsAbove: Int = 0 // EVALUATE_LOG_ONE_PLUS, EVALUATE_EXP_MINUS_ONE: |x| < 2^operandBitsAbove
     var tenPower: Long = 0L // EVALUATE_LOG_ONE_PLUS, base 10: k > 0 when x = 10^k, else 0
 }
@@ -2019,7 +2022,7 @@ private fun approximateFloat(x: MultiWordFloat): Double {
 }
 
 /**
- * expMinusOneValue returns |b^x - 1| (b is e, or 10 when base10) for the decimal x =
+ * expMinusOneValue returns |b^x - 1| (b is e, 2 or 10, by logBase) for the decimal x =
  * (-1)^neg * c * 10^e, to within a relative 2^-(64n-30), or reports the outcomes that are
  * not a value (in a.outcome). The subtraction loses as many bits as |b^x - 1| is below
  * b^x, and |x| is at least 2^-(64n-50) here, so the exponential runs at up to n + 1 more
@@ -2029,6 +2032,8 @@ private fun expMinusOneValue(a: WordArena, n: Int, v: Evaluation): MultiWordFloa
     var t = floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent)
     if (v.logBase == 10) {
         t = multiplyFloats(a, n, t, ln10Float(a, n))
+    } else if (v.logBase == 2) {
+        t = multiplyFloats(a, n, t, ln2Float(a, n))
     }
     val top = binaryExponentAbove(t)
     if (top > 15) {
@@ -2045,8 +2050,8 @@ private fun expMinusOneValue(a: WordArena, n: Int, v: Evaluation): MultiWordFloa
         return MULTI_WORD_FLOAT_ZERO
     }
     if (top < -(64 * n - 31)) {
-        // e^t - 1 = t (1 + t/2 + ...): t is within a relative 2^-(64n-31) of it (only 10^x - 1
-        // comes here; a tiny e^x - 1 is reported as x and a bit).
+        // e^t - 1 = t (1 + t/2 + ...): t is within a relative 2^-(64n-31) of it (only 2^x - 1 and
+        // 10^x - 1 come here; a tiny e^x - 1 is reported as x and a bit).
         return t.withNegative(false)
     }
     val m = n + (if (top < 0) (-top + 2 + 63) / 64 else 0)
@@ -2054,6 +2059,8 @@ private fun expMinusOneValue(a: WordArena, n: Int, v: Evaluation): MultiWordFloa
         t = floatFromDecimal(a, m, v.negative, v.baseCoefficient, v.baseExponent)
         if (v.logBase == 10) {
             t = multiplyFloats(a, m, t, ln10Float(a, m))
+        } else if (v.logBase == 2) {
+            t = multiplyFloats(a, m, t, ln2Float(a, m))
         }
     }
     val bx = exponential(a, m, t)
@@ -2093,10 +2100,16 @@ private fun runEvaluation(v: Evaluation, a: WordArena, n: Int): MultiWordFloat {
             t = multiplyFloats(
                 a, n, floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent), ln10Float(a, n),
             )
-        EVALUATE_LOG, EVALUATE_LOG10 -> {
+        EVALUATE_EXP2 ->
+            t = multiplyFloats(
+                a, n, floatFromDecimal(a, n, v.negative, v.baseCoefficient, v.baseExponent), ln2Float(a, n),
+            )
+        EVALUATE_LOG, EVALUATE_LOG2, EVALUATE_LOG10 -> {
             var r = naturalLog(a, n, v.baseCoefficient, v.baseExponent)
             if (v.kind == EVALUATE_LOG10) {
                 r = divideFloats(a, n, r, ln10Float(a, n))
+            } else if (v.kind == EVALUATE_LOG2) {
+                r = divideFloats(a, n, r, ln2Float(a, n))
             }
             return r.withNegative(false)
         }
@@ -2495,6 +2508,60 @@ internal fun multiPrecisionLog128(x: UnpackedDecimal, base10: Boolean): Unrounde
 }
 
 /**
+ * multiPrecisionExp2_128 returns 2^x, for a finite x that is not a whole number, with |x| <
+ * 10^6 (Go's expBaseDec with base 2, whose whole numbers are pown). 2^(p/q) for q > 1 is
+ * irrational.
+ */
+internal fun multiPrecisionExp2_128(x: UnpackedDecimal): UnroundedResult {
+    val s = stripOperandTrailingZeros(x)
+    val v = Evaluation(EVALUATE_EXP2)
+    v.baseCoefficient = s.c
+    v.baseExponent = s.count
+    v.negative = x.negative
+    return evaluateWithRisingPrecision(false, NO_NEAR, v)
+}
+
+/** The C's powerOfTwoExponent's no: c * 10^e is not a power of two. */
+private const val NOT_A_POWER_OF_TWO: Int = Int.MIN_VALUE
+
+/**
+ * powerOfTwoExponent returns k when c * 10^e, c without trailing zeros, is 2^k, and
+ * NOT_A_POWER_OF_TWO when it is not.
+ */
+private fun powerOfTwoExponent(c: UnsignedInt128, e: Int): Int {
+    if (e == 0 && (c.hi and (c.hi - (if (c.lo == 0L) 1L else 0L))) == 0L &&
+        (if (c.hi == 0L) (c.lo and (c.lo - 1)) == 0L else c.lo == 0L)
+    ) {
+        return bitLengthUnsigned128(c) - 1
+    }
+    if (e < 0 && -e <= 55) { // 2^e = 5^-e * 10^e
+        val p = powerUnsigned128(makeUnsigned128(0L, 5L), -e)
+        if (p != null && compareUnsigned128(p, c) == 0) {
+            return e
+        }
+    }
+    return NOT_A_POWER_OF_TWO
+}
+
+/**
+ * multiPrecisionLog2_128 is Go's log2Dec, for a finite x above zero. Only a power of two,
+ * 2^k, has a rational log2, k.
+ */
+internal fun multiPrecisionLog2_128(x: UnpackedDecimal): UnroundedResult {
+    val s = stripOperandTrailingZeros(x)
+    val c = s.c
+    val e = s.count
+    val k = powerOfTwoExponent(c, e)
+    if (k != NOT_A_POWER_OF_TWO) {
+        return exactResult(k < 0, makeUnsigned128(0L, if (k < 0) -k.toLong() else k.toLong()), 0L, 0L)
+    }
+    val v = Evaluation(EVALUATE_LOG2)
+    v.baseCoefficient = c
+    v.baseExponent = e
+    return evaluateWithRisingPrecision(isBelowOne(c, e), NO_NEAR, v)
+}
+
+/**
  * multiPrecisionLogOnePlus128 returns ln(1 + x), log2(1 + x) or log10(1 + x) (base 0, 2 or
  * 10), for a finite x above -1 and not zero. Not in Go. Only 1 + x = 2^k or 10^k gives a
  * rational result, k; and 1 + x is then a short decimal.
@@ -2544,13 +2611,29 @@ internal fun multiPrecisionLogOnePlus128(x: UnpackedDecimal, base: Int): Unround
 }
 
 /**
- * multiPrecisionExpMinusOne128 returns e^x - 1, or 10^x - 1 when base10, for a finite x
- * other than zero with |x| < 10^6. Not in Go. Only 10^k - 1 for an integer k is rational.
+ * multiPrecisionExpMinusOne128 returns e^x - 1, 2^x - 1 or 10^x - 1 (base 0, 2 or 10), for a
+ * finite x other than zero with |x| < 10^6 (Go's expm1Dec). Only 2^k - 1 and 10^k - 1 for
+ * an integer k are rational.
  */
-internal fun multiPrecisionExpMinusOne128(x: UnpackedDecimal, base10: Boolean): UnroundedResult {
+internal fun multiPrecisionExpMinusOne128(x: UnpackedDecimal, base: Int): UnroundedResult {
+    val base10 = base == 10
     val s = stripOperandTrailingZeros(x)
     val c = s.c
     val e = s.count
+    if (base == 2 && e >= 0) {
+        // 2^k - 1, k = +-c * 10^e below 10^6 in size: exact when short enough. For k > 0 it is
+        // 2^k - 1, odd; for k < 0 it is -(1 - 2^k) = -(10^-k - 5^-k) * 10^k, ending in a 5.
+        val k = c.lo * powerOfTen128(e).lo
+        if (!x.negative && k <= 127) {
+            val p = if (k >= 64) makeUnsigned128(1L shl (k - 64).toInt(), 0L)
+            else makeUnsigned128(0L, 1L shl k.toInt())
+            return exactResult(false, subtractUnsigned128(p, makeUnsigned128(0L, 1L)), 0L, 0L)
+        }
+        if (x.negative && k <= 38) {
+            val five = powerUnsigned128(makeUnsigned128(0L, 5L), k.toInt())!!
+            return exactResult(true, subtractUnsigned128(powerOfTen128(k.toInt()), five), -k, 0L)
+        }
+    }
     if (base10 && e >= 0) {
         val k = c.lo * powerOfTen128(e).lo // 0 < |k| < 10^6
         var nines = subtractUnsigned128(powerOfTen128(minOf(k, 37L).toInt()), UNSIGNED_ONE)
@@ -2570,14 +2653,14 @@ internal fun multiPrecisionExpMinusOne128(x: UnpackedDecimal, base10: Boolean): 
     // The number a result just above or below is: x for a tiny x (base e), else 1 (b^x - 1 for a
     // large negative x is -1 and a little).
     var near = NO_NEAR
-    if (!base10 && isBelowOne(c, e)) {
+    if (base == 0 && isBelowOne(c, e)) {
         near = UnpackedDecimal(UNPACKED_FINITE, false, c, e)
     }
     val v = Evaluation(EVALUATE_EXP_MINUS_ONE)
     v.baseCoefficient = c
     v.baseExponent = e
     v.negative = x.negative
-    v.logBase = if (base10) 10 else 0
+    v.logBase = base
     v.operandBitsAbove = operandBitsAbove(c, e)
     return evaluateWithRisingPrecision(x.negative, near, v)
 }
@@ -2653,6 +2736,15 @@ private fun preferredPowerExponent(y: UnpackedDecimal, q: Int): Long {
         }
     }
     return v
+}
+
+/**
+ * multiPrecisionPreferredPowerExponent returns floor(y * q), the preferred exponent of an
+ * exact pow(x, y) or powr(x, y) for q = Q(x) (IEEE 754-2019 9.2.2), for a finite y; beyond
+ * +-2^24 it is +-2^24 or so, past every exponent.
+ */
+internal fun multiPrecisionPreferredPowerExponent(y: UnpackedDecimal, q: Int): Long {
+    return preferredPowerExponent(y, q)
 }
 
 /**

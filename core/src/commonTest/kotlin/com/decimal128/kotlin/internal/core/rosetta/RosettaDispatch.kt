@@ -11,6 +11,12 @@ import com.decimal128.kotlin.internal.math.d128_log2p1_ctx
 import com.decimal128.kotlin.internal.math.d128_log10p1_ctx
 import com.decimal128.kotlin.internal.math.d128_expm1_ctx
 import com.decimal128.kotlin.internal.math.d128_exp10m1_ctx
+import com.decimal128.kotlin.internal.math.d128_exp2_ctx
+import com.decimal128.kotlin.internal.math.d128_exp2m1_ctx
+import com.decimal128.kotlin.internal.math.d128_hypot_ctx
+import com.decimal128.kotlin.internal.math.d128_log2_ctx
+import com.decimal128.kotlin.internal.math.d128_powr_ctx
+import com.decimal128.kotlin.internal.math.d128_rsqrt_ctx
 import com.decimal128.kotlin.internal.math.d128_pow_ctx
 import com.decimal128.kotlin.internal.math.d128_pown_ctx
 import com.decimal128.kotlin.internal.math.d128_rootn_ctx
@@ -293,6 +299,20 @@ object RosettaDispatch {
             CanonicalOp.d128_log10p1_ctx -> decUnary(tc, d128_log10p1_ctx(op(tc, ctx, 0), ctx))
             CanonicalOp.d128_expm1_ctx -> decUnary(tc, d128_expm1_ctx(op(tc, ctx, 0), ctx))
             CanonicalOp.d128_exp10m1_ctx -> decUnary(tc, d128_exp10m1_ctx(op(tc, ctx, 0), ctx))
+            CanonicalOp.d128_exp2_ctx -> decUnary(tc, d128_exp2_ctx(op(tc, ctx, 0), ctx))
+            CanonicalOp.d128_exp2m1_ctx -> decUnary(tc, d128_exp2m1_ctx(op(tc, ctx, 0), ctx))
+            CanonicalOp.d128_log2_ctx -> decUnary(tc, d128_log2_ctx(op(tc, ctx, 0), ctx))
+            CanonicalOp.d128_rsqrt_ctx -> decUnary(tc, d128_rsqrt_ctx(op(tc, ctx, 0), ctx))
+            CanonicalOp.d128_hypot_ctx -> {
+                val x = op(tc, ctx, 0)
+                val y = op(tc, ctx, 1)
+                decBinary(tc, d128_hypot_ctx(x, y, ctx), x, y)
+            }
+            CanonicalOp.d128_powr_ctx -> {
+                val x = op(tc, ctx, 0)
+                val y = op(tc, ctx, 1)
+                decBinary(tc, d128_powr_ctx(x, y, ctx), x, y)
+            }
             CanonicalOp.d128_logB_ctxnull -> decUnary(tc, d128_logB_ctxnull(op(tc, ctx, 0), ctx))
             CanonicalOp.d128_nextUp_ctxnull -> decUnary(tc, d128_nextUp_ctxnull(op(tc, ctx, 0), ctx))
             CanonicalOp.d128_nextDown_ctxnull -> decUnary(tc, d128_nextDown_ctxnull(op(tc, ctx, 0), ctx))

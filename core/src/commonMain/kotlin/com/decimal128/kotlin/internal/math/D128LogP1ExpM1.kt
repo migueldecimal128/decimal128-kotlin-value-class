@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-// IEEE 754-2019 Section 9.2 lnp1, log2p1, log10p1, expm1, exp10m1: ln(1 + x),
-// log2(1 + x), log10(1 + x), e^x - 1 and 10^x - 1. A finite non-zero x is computed in
+// IEEE 754-2019 Section 9.2 lnp1, log2p1, log10p1, expm1, exp2m1, exp10m1: ln(1 + x),
+// log2(1 + x), log10(1 + x), e^x - 1, 2^x - 1 and 10^x - 1. A finite non-zero x is computed in
 // fixed point first (FixedPointElementary, decimal128-c-libbid's method), which decides
 // nearly every result; the rest are computed in multiple precision to as many digits as
 // the rounding needs (MultiPrecisionElementary, Go's math/decimal method). Either way the
 // result is rounded once: correctly rounded in every rounding direction. The exact
 // results are log2(1 + x) = k for 1 + x = 2^k, log10(1 + x) = k for 1 + x = 10^k, and
-// 10^k - 1 for an integer k.
+// 2^k - 1 and 10^k - 1 for an integer k when 34 digits hold them.
 
 package com.decimal128.kotlin.internal.math
 
@@ -34,6 +34,7 @@ import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 
 private val D128_EXP10M1_OVERFLOW: Decimal128 = d128_fromInt64(6200L)
+private val D128_EXP2M1_OVERFLOW: Decimal128 = d128_fromInt64(21000L)
 
 private val D128_LOGP1_ONE: Decimal128 = d128_fromInt64(1L)
 
@@ -102,7 +103,7 @@ internal fun d128_log10p1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Con
     return logP1Dispatch(x, LOGP1_BASE_10, rounding, ctxnull)
 }
 
-// MARK: - expm1 / exp10m1 ladders
+// MARK: - expm1 / exp2m1 / exp10m1 ladders
 
 internal fun d128_expm1_tte(x: Decimal128): Decimal128 {
     return d128_expm1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
@@ -125,6 +126,31 @@ internal fun d128_expm1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
             return x                                         // expm1(±0) = ±0
         }
         return expM1FNZ(x, rounding, ctxnull)
+    }
+    return expM1NonFinite(x, ctxnull)
+}
+
+internal fun d128_exp2m1_tte(x: Decimal128): Decimal128 {
+    return d128_exp2m1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
+}
+internal fun d128_exp2m1_rnd(x: Decimal128, rnd: Int): Decimal128 {
+    return d128_exp2m1_rnd_ctxnull(x, rnd, null)
+}
+internal fun d128_exp2m1_ctx(x: Decimal128, ctx: Context): Decimal128 {
+    return d128_exp2m1_rnd_ctxnull(x, ctx.round, ctx)
+}
+internal fun d128_exp2m1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+    if (rounding >= ROUND_05_UP) {
+        // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
+        val tz = Context(ROUND_TOWARD_ZERO)
+        val t = d128_exp2m1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
+        return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
+    }
+    if (d128_isFIN(x)) {
+        if (d128_isZER(x)) {
+            return x                                         // exp2m1(±0) = ±0
+        }
+        return exp2M1FNZ(x, rounding, ctxnull)
     }
     return expM1NonFinite(x, ctxnull)
 }
@@ -210,13 +236,13 @@ private fun expM1FNZ(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     if (!d128_signFlag(x) && (d128_sciExp(x) >= 6)) {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull)
     }
-    val fixed = fixedPointExpMinusOne(x, false, rounding, ctxnull)
+    val fixed = fixedPointExpMinusOne(x, FIXED_POINT_BASE_E, rounding, ctxnull)
     if (fixed != null) {
         return fixed
     }
     // x <= -10^6 is -1 and a little: the multiple-precision path says so without the exponential.
     val t = if (d128_sciExp(x) >= 6) d128_fromInt64(-1000000L) else x
-    return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), false), rounding, ctxnull)
+    return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), LOGP1_BASE_E), rounding, ctxnull)
 }
 
 // 10^x - 1 for a finite non-zero x.
@@ -224,11 +250,25 @@ private fun exp10M1FNZ(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal
     if (!d128_signFlag(x) && (cmpMagFnzFnz(x, D128_EXP10M1_OVERFLOW) > 0)) {
         return finalizeOverflow_ctxnull(false, rounding, ctxnull) // x > 6200
     }
-    val fixed = fixedPointExpMinusOne(x, true, rounding, ctxnull)
+    val fixed = fixedPointExpMinusOne(x, FIXED_POINT_BASE_10, rounding, ctxnull)
     if (fixed != null) {
         return fixed
     }
     // x <= -10^6 is -1 and a little, as for x = -10^6.
     val t = if (d128_sciExp(x) >= 6) d128_fromInt64(-1000000L) else x
-    return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), true), rounding, ctxnull)
+    return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), LOGP1_BASE_10), rounding, ctxnull)
+}
+
+// 2^x - 1 for a finite non-zero x.
+private fun exp2M1FNZ(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+    if (!d128_signFlag(x) && (cmpMagFnzFnz(x, D128_EXP2M1_OVERFLOW) > 0)) {
+        return finalizeOverflow_ctxnull(false, rounding, ctxnull) // x > 21000: 2^x > 10^6321
+    }
+    val fixed = fixedPointExpMinusOne(x, FIXED_POINT_BASE_2, rounding, ctxnull)
+    if (fixed != null) {
+        return fixed
+    }
+    // x <= -10^6 is -1 and a little, as for x = -10^6.
+    val t = if (d128_sciExp(x) >= 6) d128_fromInt64(-1000000L) else x
+    return roundUnroundedResult_ctxnull(multiPrecisionExpMinusOne128(unpackedFromD128(t), LOGP1_BASE_2), rounding, ctxnull)
 }

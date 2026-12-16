@@ -43,9 +43,9 @@ class TestD48GapLines {
         return when (op) {
             "d128_exp_ctx" -> d128_exp_rnd(x, mode)
             "d128_exp10_ctx" -> d128_exp10_rnd(x, mode)
-            "d128_ln_ctx" -> d128_ln_rnd(x, mode)
+            "d128_log_ctx" -> d128_log_rnd(x, mode)
             "d128_log10_ctx" -> d128_log10_rnd(x, mode)
-            "d128_lnp1_ctx" -> d128_lnp1_rnd(x, mode)
+            "d128_logp1_ctx" -> d128_logp1_rnd(x, mode)
             "d128_log2p1_ctx" -> d128_log2p1_rnd(x, mode)
             "d128_log10p1_ctx" -> d128_log10p1_rnd(x, mode)
             "d128_expm1_ctx" -> d128_expm1_rnd(x, mode)

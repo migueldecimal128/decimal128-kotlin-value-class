@@ -210,7 +210,7 @@ class Decimal128WrapperTests {
     @Test fun transcendentals() {
         assertTrue(Decimal128(0).exp().isEqual(Decimal128(1)))     // e^0 = 1
         assertTrue(Decimal128(2).exp10().isEqual(Decimal128(100))) // 10^2 = 100
-        assertTrue(Decimal128(1).ln().isEqual(Decimal128(0)))      // ln 1 = 0
+        assertTrue(Decimal128(1).log().isEqual(Decimal128(0)))      // ln 1 = 0
         assertTrue(d("1000").log10().isEqual(Decimal128(3)))       // log10 1000 = 3
     }
 

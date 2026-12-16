@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// IEEE 754-2019 Section 9.2 lnp1, log2p1, log10p1, expm1, exp2m1, exp10m1: ln(1 + x),
+// IEEE 754-2019 Section 9.2 logp1, log2p1, log10p1, expm1, exp2m1, exp10m1: ln(1 + x),
 // log2(1 + x), log10(1 + x), e^x - 1, 2^x - 1 and 10^x - 1. A finite non-zero x is computed in
 // fixed point first (FixedPointElementary, decimal128-c-libbid's method), which decides
 // nearly every result; the rest are computed in multiple precision to as many digits as
@@ -42,24 +42,24 @@ private const val LOGP1_BASE_E: Int = 0
 private const val LOGP1_BASE_2: Int = 2
 private const val LOGP1_BASE_10: Int = 10
 
-// MARK: - lnp1 / log2p1 / log10p1 ladders
+// MARK: - logp1 / log2p1 / log10p1 ladders
 
-internal fun d128_lnp1_tte(x: Decimal128): Decimal128 {
-    return d128_lnp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
+internal fun d128_logp1_tte(x: Decimal128): Decimal128 {
+    return d128_logp1_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
 }
-internal fun d128_lnp1_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return d128_lnp1_rnd_ctxnull(x, rnd, null)
+internal fun d128_logp1_rnd(x: Decimal128, rnd: Int): Decimal128 {
+    return d128_logp1_rnd_ctxnull(x, rnd, null)
 }
-internal fun d128_lnp1_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return d128_lnp1_rnd_ctxnull(x, ctx.round, ctx)
+internal fun d128_logp1_ctx(x: Decimal128, ctx: Context): Decimal128 {
+    return d128_logp1_rnd_ctxnull(x, ctx.round, ctx)
 }
-// IEEE 754-2019 Section 9.2 lnp1(x) = ln(1 + x), correctly rounded: accurate for x
+// IEEE 754-2019 Section 9.2 logp1(x) = ln(1 + x), correctly rounded: accurate for x
 // near 0, where ln(1 + x) composed in decimal128 loses digits.
-internal fun d128_lnp1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+internal fun d128_logp1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
         val tz = Context(ROUND_TOWARD_ZERO)
-        val t = d128_lnp1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
+        val t = d128_logp1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     return logP1Dispatch(x, LOGP1_BASE_E, rounding, ctxnull)

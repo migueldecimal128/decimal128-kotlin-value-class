@@ -21,11 +21,11 @@ import com.decimal128.kotlin.internal.math.d128_exp2m1_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_hypot_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_log2_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_powr_rnd_ctxnull
-import com.decimal128.kotlin.internal.math.d128_rsqrt_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_rSqrt_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_expm1_rnd_ctxnull
-import com.decimal128.kotlin.internal.math.d128_ln_rnd_ctxnull
-import com.decimal128.kotlin.internal.math.d128_lnp1_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_log_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_logp1_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_log10_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_log10p1_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_log2p1_rnd_ctxnull
@@ -141,14 +141,14 @@ private fun digestCall(op: String, rng: DigestRng, mode: Int, ctx: Context): Dec
     if (op == "log2") {
         return d128_log2_rnd_ctxnull(digestDecimal(rng), mode, ctx)
     }
-    if (op == "rsqrt") {
-        return d128_rsqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    if (op == "rSqrt") {
+        return d128_rSqrt_rnd_ctxnull(digestDecimal(rng), mode, ctx)
     }
-    if (op == "ln") {
-        return d128_ln_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    if (op == "log") {
+        return d128_log_rnd_ctxnull(digestDecimal(rng), mode, ctx)
     }
-    if (op == "lnp1") {
-        return d128_lnp1_rnd_ctxnull(digestDecimal(rng), mode, ctx)
+    if (op == "logp1") {
+        return d128_logp1_rnd_ctxnull(digestDecimal(rng), mode, ctx)
     }
     if (op == "log10") {
         return d128_log10_rnd_ctxnull(digestDecimal(rng), mode, ctx)

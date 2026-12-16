@@ -32,24 +32,24 @@ import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 // (MultiPrecisionElementary, Go's math/decimal method). Either way the result is rounded
 // once: correctly rounded in every rounding direction.
 
-internal fun d128_ln_tte(x: Decimal128): Decimal128 {
-    return d128_ln_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
+internal fun d128_log_tte(x: Decimal128): Decimal128 {
+    return d128_log_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
 }
 
-internal fun d128_ln_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return d128_ln_rnd_ctxnull(x, rnd, null)
+internal fun d128_log_rnd(x: Decimal128, rnd: Int): Decimal128 {
+    return d128_log_rnd_ctxnull(x, rnd, null)
 }
 
-internal fun d128_ln_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return d128_ln_rnd_ctxnull(x, ctx.round, ctx)
+internal fun d128_log_ctx(x: Decimal128, ctx: Context): Decimal128 {
+    return d128_log_rnd_ctxnull(x, ctx.round, ctx)
 }
 
 // IEEE 754-2019 Section 9.2 log(x), the natural logarithm, correctly rounded.
-internal fun d128_ln_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+internal fun d128_log_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
         val tz = Context(ROUND_TOWARD_ZERO)
-        val t = d128_ln_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
+        val t = d128_log_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     return logDispatch(x, FIXED_POINT_BASE_E, rounding, ctxnull)

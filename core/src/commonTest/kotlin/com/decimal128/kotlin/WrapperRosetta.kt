@@ -211,9 +211,9 @@ object WrapperRosetta {
         if (op == CanonicalOp.d128_square_ctx) return unRnd(tc, ctx, { ctx.square(it) }, { rnd.square(it) })
         if (op == CanonicalOp.d128_exp_ctx) return unRnd(tc, ctx, { ctx.exp(it) }, { rnd.exp(it) })
         if (op == CanonicalOp.d128_exp10_ctx) return unRnd(tc, ctx, { ctx.exp10(it) }, { rnd.exp10(it) })
-        if (op == CanonicalOp.d128_ln_ctx) return unRnd(tc, ctx, { ctx.ln(it) }, { rnd.ln(it) })
+        if (op == CanonicalOp.d128_log_ctx) return unRnd(tc, ctx, { ctx.log(it) }, { rnd.log(it) })
         if (op == CanonicalOp.d128_log10_ctx) return unRnd(tc, ctx, { ctx.log10(it) }, { rnd.log10(it) })
-        if (op == CanonicalOp.d128_lnp1_ctx) return unRnd(tc, ctx, { ctx.lnp1(it) }, { rnd.lnp1(it) })
+        if (op == CanonicalOp.d128_logp1_ctx) return unRnd(tc, ctx, { ctx.logp1(it) }, { rnd.logp1(it) })
         if (op == CanonicalOp.d128_log2p1_ctx) return unRnd(tc, ctx, { ctx.log2p1(it) }, { rnd.log2p1(it) })
         if (op == CanonicalOp.d128_log10p1_ctx) return unRnd(tc, ctx, { ctx.log10p1(it) }, { rnd.log10p1(it) })
         if (op == CanonicalOp.d128_expm1_ctx) return unRnd(tc, ctx, { ctx.expm1(it) }, { rnd.expm1(it) })
@@ -221,7 +221,7 @@ object WrapperRosetta {
         if (op == CanonicalOp.d128_exp2_ctx) return unRnd(tc, ctx, { ctx.exp2(it) }, { rnd.exp2(it) })
         if (op == CanonicalOp.d128_exp2m1_ctx) return unRnd(tc, ctx, { ctx.exp2m1(it) }, { rnd.exp2m1(it) })
         if (op == CanonicalOp.d128_log2_ctx) return unRnd(tc, ctx, { ctx.log2(it) }, { rnd.log2(it) })
-        if (op == CanonicalOp.d128_rsqrt_ctx) return unRnd(tc, ctx, { ctx.rSqrt(it) }, { rnd.rSqrt(it) })
+        if (op == CanonicalOp.d128_rSqrt_ctx) return unRnd(tc, ctx, { ctx.rSqrt(it) }, { rnd.rSqrt(it) })
 
         // Round-to-integral (flag-tracked on the context, then the quiet directed
         // forms on the Rounding direction).
@@ -315,7 +315,7 @@ object WrapperRosetta {
         if (op == CanonicalOp.d128_pown_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             val n = stripQuotes(opAt(tc, 1)).toIntOrNull() ?: return Plan.Skip("operand-form")
-            return Plan.DecRnd(ctx.pow(x, n), rnd.pow(x, n), true)
+            return Plan.DecRnd(ctx.pown(x, n), rnd.pown(x, n), true)
         }
         if (op == CanonicalOp.d128_pow_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
@@ -335,12 +335,12 @@ object WrapperRosetta {
         if (op == CanonicalOp.d128_rootn_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             val n = stripQuotes(opAt(tc, 1)).toIntOrNull() ?: return Plan.Skip("operand-form")
-            return Plan.DecRnd(ctx.root(x, n), rnd.root(x, n), true)
+            return Plan.DecRnd(ctx.rootn(x, n), rnd.rootn(x, n), true)
         }
         if (op == CanonicalOp.d128_compound_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             val n = stripQuotes(opAt(tc, 1)).toIntOrNull() ?: return Plan.Skip("operand-form")
-            return Plan.DecRnd(ctx.compounded(x, n), rnd.compounded(x, n), true)
+            return Plan.DecRnd(ctx.compound(x, n), rnd.compound(x, n), true)
         }
 
         // Bit-level absolute value/negate — exactly the core's d128_abs/d128_negate.

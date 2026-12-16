@@ -5,7 +5,7 @@ package com.decimal128.kotlin.internal.core
 import com.decimal128.kotlin.Decimal128
 
 import com.decimal128.kotlin.internal.interchange.d128_from_bid128
-import com.decimal128.kotlin.internal.math.d128_ln_ctx
+import com.decimal128.kotlin.internal.math.d128_log_ctx
 import com.decimal128.kotlin.internal.math.d128_log10_ctx
 import com.decimal128.kotlin.internal.math.d128_exp10_ctx
 import com.decimal128.kotlin.internal.math.d128_exp_ctx
@@ -126,8 +126,8 @@ private fun runGolden(op: String, fn: (Decimal128, Context) -> Decimal128) {
 class TestGoldenLogExp {
 
     @Test
-    fun ln() {
-        runGolden("bid128_log", ::d128_ln_ctx)
+    fun log() {
+        runGolden("bid128_log", ::d128_log_ctx)
     }
 
     @Test

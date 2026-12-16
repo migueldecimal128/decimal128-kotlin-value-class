@@ -45,24 +45,24 @@ import com.decimal128.kotlin.internal.primitive.verify
 // as 34 digits allow. 1/sqrt(x) is between 10^-3073 and 10^3089, so it neither overflows nor
 // underflows. rSqrt(+-0) is +-inf with divideByZero; rSqrt(+inf) is +0.
 
-internal fun d128_rsqrt_tte(x: Decimal128): Decimal128 {
-    return d128_rsqrt_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
+internal fun d128_rSqrt_tte(x: Decimal128): Decimal128 {
+    return d128_rSqrt_rnd_ctxnull(x, ROUND_TIES_TO_EVEN, null)
 }
 
-internal fun d128_rsqrt_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return d128_rsqrt_rnd_ctxnull(x, rnd, null)
+internal fun d128_rSqrt_rnd(x: Decimal128, rnd: Int): Decimal128 {
+    return d128_rSqrt_rnd_ctxnull(x, rnd, null)
 }
 
-internal fun d128_rsqrt_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return d128_rsqrt_rnd_ctxnull(x, ctx.round, ctx)
+internal fun d128_rSqrt_ctx(x: Decimal128, ctx: Context): Decimal128 {
+    return d128_rSqrt_rnd_ctxnull(x, ctx.round, ctx)
 }
 
 // IEEE 754-2019 Section 9.2 rSqrt(x) = 1/sqrt(x), correctly rounded.
-internal fun d128_rsqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+internal fun d128_rSqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
         val tz = Context(ROUND_TOWARD_ZERO)
-        val t = d128_rsqrt_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
+        val t = d128_rSqrt_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     if (d128_isFIN(x)) {

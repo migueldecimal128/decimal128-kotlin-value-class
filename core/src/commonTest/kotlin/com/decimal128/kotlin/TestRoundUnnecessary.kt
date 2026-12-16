@@ -86,12 +86,12 @@ class TestRoundUnnecessary {
         assertRounds { u.exp(d("1")) }
         assertExact(tz.exp10(d("2")), u.exp10(d("2")))
         assertRounds { u.exp10(d("0.5")) }
-        assertExact(tz.ln(d("1")), u.ln(d("1")))
-        assertRounds { u.ln(d("2")) }
+        assertExact(tz.log(d("1")), u.log(d("1")))
+        assertRounds { u.log(d("2")) }
         assertExact(tz.log10(d("100")), u.log10(d("100")))
         assertRounds { u.log10(d("2")) }
-        assertExact(tz.lnp1(d("0")), u.lnp1(d("0")))
-        assertRounds { u.lnp1(d("1")) }
+        assertExact(tz.logp1(d("0")), u.logp1(d("0")))
+        assertRounds { u.logp1(d("1")) }
         assertExact(tz.log2p1(d("1")), u.log2p1(d("1")))
         assertRounds { u.log2p1(d("2")) }
         assertExact(tz.log10p1(d("99")), u.log10p1(d("99")))
@@ -100,14 +100,14 @@ class TestRoundUnnecessary {
         assertRounds { u.expm1(d("1")) }
         assertExact(tz.exp10m1(d("2")), u.exp10m1(d("2")))
         assertRounds { u.exp10m1(d("0.5")) }
-        assertExact(d("1024"), u.pow(d("2"), 10))
-        assertRounds { u.pow(d("3"), -1) }
+        assertExact(d("1024"), u.pown(d("2"), 10))
+        assertRounds { u.pown(d("3"), -1) }
         assertExact(tz.pow(d("2"), d("3")), u.pow(d("2"), d("3")))
         assertRounds { u.pow(d("2"), d("0.5")) }
-        assertExact(tz.root(d("8"), 3), u.root(d("8"), 3))
-        assertRounds { u.root(d("2"), 2) }
-        assertExact(tz.compounded(d("1"), 3), u.compounded(d("1"), 3))
-        assertRounds { u.compounded(d("0.1"), 50) }
+        assertExact(tz.rootn(d("8"), 3), u.rootn(d("8"), 3))
+        assertRounds { u.rootn(d("2"), 2) }
+        assertExact(tz.compound(d("1"), 3), u.compound(d("1"), 3))
+        assertRounds { u.compound(d("0.1"), 50) }
     }
 
     // On a context: an exact result raises no flags; parse and scaleB, which round

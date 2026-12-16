@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // Transcendental microbenchmark for the Kotlin port (D48KotlinWorkOrder.md K-12),
-// JVM only: exp, exp10, ln, log10, pow, pown n > 0, pown n < 0 and compound
+// JVM only: exp, exp10, log, log10, pow, pown n > 0, pown n < 0 and compound
 // (CompoundD48OnePlusXWorkOrder.md), each over its 64-input pool from the transcendental
 // benchmark pools (resources/d48/bench_pool.txt, named for the D48 work that created them; the
 // same pools every port's transcendental benchmark runs, ties-to-even), cycled one input
@@ -25,17 +25,18 @@
 package bench.transc
 
 import com.decimal128.kotlin.Decimal128
-import com.decimal128.kotlin.compounded
+import com.decimal128.kotlin.compound
 import com.decimal128.kotlin.exp
 import com.decimal128.kotlin.exp10
-import com.decimal128.kotlin.ln
+import com.decimal128.kotlin.log
 import com.decimal128.kotlin.log10
-import com.decimal128.kotlin.lnp1
+import com.decimal128.kotlin.logp1
 import com.decimal128.kotlin.log2p1
 import com.decimal128.kotlin.log10p1
 import com.decimal128.kotlin.expm1
 import com.decimal128.kotlin.exp10m1
 import com.decimal128.kotlin.pow
+import com.decimal128.kotlin.pown
 import com.decimal128.kotlin.toBid128
 import java.io.File
 import java.lang.management.ManagementFactory
@@ -127,9 +128,9 @@ private fun kernel(op: String): K = when (op) {
         while (i < n) { DESC[i.toInt() and ESC_MASK] = State.xs[i.toInt() and POOL_MASK].exp10(); i++ }
         sink()
     }
-    "ln" -> K { n ->
+    "log" -> K { n ->
         var i = 0L
-        while (i < n) { DESC[i.toInt() and ESC_MASK] = State.xs[i.toInt() and POOL_MASK].ln(); i++ }
+        while (i < n) { DESC[i.toInt() and ESC_MASK] = State.xs[i.toInt() and POOL_MASK].log(); i++ }
         sink()
     }
     "log10" -> K { n ->
@@ -137,9 +138,9 @@ private fun kernel(op: String): K = when (op) {
         while (i < n) { DESC[i.toInt() and ESC_MASK] = State.xs[i.toInt() and POOL_MASK].log10(); i++ }
         sink()
     }
-    "lnp1" -> K { n ->
+    "logp1" -> K { n ->
         var i = 0L
-        while (i < n) { DESC[i.toInt() and ESC_MASK] = State.xs[i.toInt() and POOL_MASK].lnp1(); i++ }
+        while (i < n) { DESC[i.toInt() and ESC_MASK] = State.xs[i.toInt() and POOL_MASK].logp1(); i++ }
         sink()
     }
     "log2p1" -> K { n ->
@@ -175,7 +176,7 @@ private fun kernel(op: String): K = when (op) {
         var i = 0L
         while (i < n) {
             val j = i.toInt() and POOL_MASK
-            DESC[i.toInt() and ESC_MASK] = State.xs[j].compounded(State.ns[j])
+            DESC[i.toInt() and ESC_MASK] = State.xs[j].compound(State.ns[j])
             i++
         }
         sink()
@@ -184,7 +185,7 @@ private fun kernel(op: String): K = when (op) {
         var i = 0L
         while (i < n) {
             val j = i.toInt() and POOL_MASK
-            DESC[i.toInt() and ESC_MASK] = State.xs[j].pow(State.ns[j])
+            DESC[i.toInt() and ESC_MASK] = State.xs[j].pown(State.ns[j])
             i++
         }
         sink()
@@ -219,8 +220,8 @@ fun main() {
     val resourcesDir = System.getProperty("resources.dir", "resources")
     val lines = File(File(resourcesDir, "d48"), "bench_pool.txt").readLines()
     val ops = arrayOf(
-        "exp", "exp10", "ln", "log10", "pow", "pown_pos", "pown_neg", "compound",
-        "lnp1", "log2p1", "log10p1", "expm1", "exp10m1"
+        "exp", "exp10", "log", "log10", "pow", "pown_pos", "pown_neg", "compound",
+        "logp1", "log2p1", "log10p1", "expm1", "exp10m1"
     )
     println("== Kotlin transcendentals (bench_pool.txt, 64 inputs/op, ties-to-even) ==")
     println("op            ns/op   bytes/op")

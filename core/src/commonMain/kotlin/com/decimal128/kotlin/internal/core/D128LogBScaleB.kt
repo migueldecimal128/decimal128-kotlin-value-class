@@ -14,6 +14,12 @@ import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
 import com.decimal128.kotlin.internal.primitive.isZero_bool_128
 import com.decimal128.kotlin.internal.primitive.Quot128Residue
 import com.decimal128.kotlin.internal.primitive.U128
+import com.decimal128.kotlin.internal.primitive.carryBitOf
+import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
+import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
+import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
+import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
+import com.decimal128.kotlin.internal.primitive.unsignedLT
 
 // IEEE 754-2019 Section 5.3.3 logB and scaleB, Section 5.7.3 sameQuantum, the
 // quantum-exponent query, and Section 5.3.2 quantize. logB(x) returns the adjusted
@@ -154,12 +160,28 @@ internal fun d128_quantize_ctx(x: Decimal128, y: Decimal128, ctx: Context): Deci
 }
 
 // quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-// x's sign (IEEE 754-2019 Section 5.3.2). The general body.
+// x's sign (IEEE 754-2019 Section 5.3.2). Both operands finite and y's exponent
+// 1 to 34 places above x's -- rounding a computed value to its unit -- is
+// decided by an exact division by 10^d (quantizeCoarser_ctxnull); everything
+// else is the general body's.
 internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+    if (rounding < ROUND_05_UP && d128_isFIN(x) && d128_isFIN(y)) {
+        val qTarget = d128_qExp(y)
+        val d = qTarget - d128_qExp(x)
+        if ((d - 1).toUInt() < 34u) {
+            return quantizeCoarser_ctxnull(x, qTarget, d, rounding, ctxnull)
+        }
+    }
+    return d128_quantize_general_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+// The general body of quantize, with no coarser-quantum path: what
+// d128_quantize_rnd_ctxnull falls back on, and what tests compare it with.
+internal fun d128_quantize_general_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
         val tz = Context(ROUND_TOWARD_ZERO)
-        val t = d128_quantize_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, tz)
+        val t = d128_quantize_general_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
@@ -200,3 +222,186 @@ internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: I
     val reduced = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1)
     return finalize_128_ctxnull(sign, qTarget, reduced, qr.residue, rounding, ctxnull)
 }
+
+// quantize(x, y) for a finite x and a finite y whose exponent qTarget is d
+// places above x's, 1 <= d <= 34, in any direction but round-05up and
+// unnecessary: the coefficient loses its d lowest digits, rounded in the
+// direction, and the result takes y's exponent and x's sign. The quotient is
+// below 10^33, so the rounded coefficient is below 10^34, and qTarget is a
+// valid operand's exponent, so nothing overflows or underflows: no digit count
+// and no finalize. A zero x gives the zero of x's sign at qTarget, as the
+// general body does. The remainder is exact, so half of 10^d (10^d is even)
+// decides the nearest directions with one comparison. Inexact is signaled on
+// ctxnull when the discarded digits are not zero.
+private fun quantizeCoarser_ctxnull(x: Decimal128, qTarget: Int, d: Int, rounding: Int, ctxnull: Context?): Decimal128 {
+    val sign = d128_signFlag(x)
+    val c0 = x.ubdLo64
+    val c1 = d128_hi49(x)
+    var q0: Long
+    var q1 = 0L
+    var r0: Long
+    var r1 = 0L
+    val h0: Long
+    val h1: Long
+    if (c1 == 0L && d <= 19) {
+        // One word: the hardware divide.
+        val p = pow10_128_dw0(d)
+        q0 = udiv_64_64x64(c0, p)
+        r0 = c0 - q0 * p
+        h0 = p ushr 1
+        h1 = 0L
+    } else {
+        var t0 = 0L
+        var t1 = 0L
+        var t2 = 0L
+        var t3 = 0L
+        divPow10Recip_128(c0, c1, d) { a0, a1, b0, b1 -> t0 = a0; t1 = a1; t2 = b0; t3 = b1 }
+        q0 = t0
+        q1 = t1
+        r0 = t2
+        r1 = t3
+        val p0 = pow10_128_dw0(d)
+        val p1 = pow10_128_dw1(d)
+        h0 = (p0 ushr 1) or (p1 shl 63)
+        h1 = p1 ushr 1
+    }
+    val nonzero = (r0 or r1) != 0L
+    val above = unsignedLT(h1, r1) || (r1 == h1 && unsignedLT(h0, r0))
+    val half = r1 == h1 && r0 == h0
+    val up = when (rounding) {
+        ROUND_TIES_TO_EVEN -> above || (half && (q0 and 1L) != 0L)
+        ROUND_TIES_TO_AWAY -> above || half
+        ROUND_TOWARD_ZERO -> false
+        ROUND_TOWARD_POSITIVE -> nonzero && !sign
+        ROUND_TOWARD_NEGATIVE -> nonzero && sign
+        else -> nonzero // ROUND_AWAY_FROM_ZERO
+    }
+    val upBit = if (up) 1L else 0L
+    q0 += upBit
+    q1 += carryBitOf(q0, upBit)
+    val z = Decimal128(q0, (qTarget.toLong() shl 50) or (x.ubdHi64 and (1L shl 49)) or q1)
+    if (nonzero && ctxnull != null) {
+        return ctxSignalInexact_ctxnull(ctxnull, z)
+    }
+    return z
+}
+
+// q = floor(c / 10^k) and r = c mod 10^k, exactly, for a 128-bit c (words c0
+// low, c1 high) and 0 <= k <= 38, handed to result as (q0, q1, r0, r1): an
+// inline function, so the four words stay in the caller's locals.
+//
+// With m_k = floor((2^128 - 1) / 10^k) (RECIP10_128) the estimate
+// floor(c * m_k / 2^128) is q or q - 1, so one comparison of the candidate
+// remainder with 10^k corrects it. For k >= 20, m_k fits one word and so does
+// the quotient (below 2^128/10^20 < 2^62); for k <= 19, 10^k fits one word and
+// so does the remainder.
+internal inline fun divPow10Recip_128(c0: Long, c1: Long, k: Int, result: (q0: Long, q1: Long, r0: Long, r1: Long) -> Unit) {
+    val m0 = RECIP10_128[2 * k]
+    val m1 = RECIP10_128[2 * k + 1]
+    val d0 = pow10_128_dw0(k)
+    val d1 = pow10_128_dw1(k)
+    val q0: Long
+    val q1: Long
+    var rl: Long
+    var rh: Long
+    if (m1 == 0L) {
+        val h0 = umulHi_64_64x64(c0, m0)
+        val p1lo = c1 * m0
+        val p1hi = umulHi_64_64x64(c1, m0)
+        val l1 = p1lo + h0
+        var q = p1hi + carryBitOf(l1, h0)
+        val pl = q * d0
+        val ph = umulHi_64_64x64(q, d0) + q * d1
+        rl = c0 - pl
+        rh = c1 - ph - carryBitOf(c0, pl)
+        if (unsignedLT(d1, rh) || (rh == d1 && !unsignedLT(rl, d0))) {
+            q++
+            val b = carryBitOf(rl, d0)
+            rl -= d0
+            rh -= d1 + b
+        }
+        q0 = q
+        q1 = 0L
+    } else {
+        val p00hi = umulHi_64_64x64(c0, m0)
+        val p01lo = c0 * m1
+        val p01hi = umulHi_64_64x64(c0, m1)
+        val p10lo = c1 * m0
+        val p10hi = umulHi_64_64x64(c1, m0)
+        val p11lo = c1 * m1
+        val p11hi = umulHi_64_64x64(c1, m1)
+        // The middle column only for its carries, then the upper two.
+        val t = p00hi + p01lo
+        val k1 = carryBitOf(t, p00hi)
+        val t2 = t + p10lo
+        val k2 = carryBitOf(t2, t)
+        val lo = p11lo + p01hi
+        var hi = p11hi + carryBitOf(lo, p01hi)
+        val lo2 = lo + k1
+        hi += carryBitOf(lo2, lo)
+        val lo3 = lo2 + p10hi
+        hi += carryBitOf(lo3, lo2)
+        var lo4 = lo3 + k2
+        hi += carryBitOf(lo4, lo3)
+        val pl = lo4 * d0
+        val ph = umulHi_64_64x64(lo4, d0) + hi * d0
+        rl = c0 - pl
+        rh = c1 - ph - carryBitOf(c0, pl)
+        if (rh != 0L || !unsignedLT(rl, d0)) {
+            lo4++
+            if (lo4 == 0L) {
+                hi++
+            }
+            rl -= d0
+        }
+        q0 = lo4
+        q1 = hi
+        rh = 0L
+    }
+    result(q0, q1, rl, rh)
+}
+
+// RECIP10_128[2k], [2k+1]: the low and high words of floor((2^128 - 1) / 10^k),
+// 0 <= k <= 38, generated as literals (TestQuantizeCoarser.recip10Table
+// recomputes them).
+internal val RECIP10_128: LongArray = longArrayOf(
+    0xFFFFFFFFFFFFFFFFuL.toLong(), 0xFFFFFFFFFFFFFFFFuL.toLong(), // k = 0
+    0x9999999999999999uL.toLong(), 0x1999999999999999uL.toLong(), // k = 1
+    0x28F5C28F5C28F5C2uL.toLong(), 0x028F5C28F5C28F5CuL.toLong(), // k = 2
+    0x9DB22D0E56041893uL.toLong(), 0x004189374BC6A7EFuL.toLong(), // k = 3
+    0x295E9E1B089A0275uL.toLong(), 0x00068DB8BAC710CBuL.toLong(), // k = 4
+    0x84230FCF80DC3372uL.toLong(), 0x0000A7C5AC471B47uL.toLong(), // k = 5
+    0x8D36B4C7F3493858uL.toLong(), 0x000010C6F7A0B5EDuL.toLong(), // k = 6
+    0xF485787A6520EC08uL.toLong(), 0x000001AD7F29ABCAuL.toLong(), // k = 7
+    0x1873BF3F70834ACDuL.toLong(), 0x0000002AF31DC461uL.toLong(), // k = 8
+    0xB5A52CB98B405447uL.toLong(), 0x000000044B82FA09uL.toLong(), // k = 9
+    0x5EF6EADF5AB9A207uL.toLong(), 0x000000006DF37F67uL.toLong(), // k = 10
+    0xBCB24AAFEF78F69AuL.toLong(), 0x000000000AFEBFF0uL.toLong(), // k = 11
+    0x12DEA11197F27F0FuL.toLong(), 0x0000000001197998uL.toLong(), // k = 12
+    0x68497681C2650CB4uL.toLong(), 0x00000000001C25C2uL.toLong(), // k = 13
+    0x70D42573603D4E12uL.toLong(), 0x000000000002D093uL.toLong(), // k = 14
+    0xBE7B9D58566C87CEuL.toLong(), 0x000000000000480EuL.toLong(), // k = 15
+    0xACA5F6226F0ADA61uL.toLong(), 0x0000000000000734uL.toLong(), // k = 16
+    0x77AA3236A4B44909uL.toLong(), 0x00000000000000B8uL.toLong(), // k = 17
+    0x725DD1D243ABA0E7uL.toLong(), 0x0000000000000012uL.toLong(), // k = 18
+    0xD83C94FB6D2AC34AuL.toLong(), 0x0000000000000001uL.toLong(), // k = 19
+    0x2F394219248446BAuL.toLong(), 0x0000000000000000uL.toLong(), // k = 20
+    0x04B8ED0283A6D3DFuL.toLong(), 0x0000000000000000uL.toLong(), // k = 21
+    0x0078E480405D7B96uL.toLong(), 0x0000000000000000uL.toLong(), // k = 22
+    0x000C16D9A0095928uL.toLong(), 0x0000000000000000uL.toLong(), // k = 23
+    0x0001357C299A88EAuL.toLong(), 0x0000000000000000uL.toLong(), // k = 24
+    0x00001EF2D0F5DA7DuL.toLong(), 0x0000000000000000uL.toLong(), // k = 25
+    0x00000318481895D9uL.toLong(), 0x0000000000000000uL.toLong(), // k = 26
+    0x0000004F3A68DBC8uL.toLong(), 0x0000000000000000uL.toLong(), // k = 27
+    0x00000007EC3DAF94uL.toLong(), 0x0000000000000000uL.toLong(), // k = 28
+    0x00000000CAD2F7F5uL.toLong(), 0x0000000000000000uL.toLong(), // k = 29
+    0x0000000014484BFEuL.toLong(), 0x0000000000000000uL.toLong(), // k = 30
+    0x0000000002073ACCuL.toLong(), 0x0000000000000000uL.toLong(), // k = 31
+    0x000000000033EC47uL.toLong(), 0x0000000000000000uL.toLong(), // k = 32
+    0x000000000005313AuL.toLong(), 0x0000000000000000uL.toLong(), // k = 33
+    0x00000000000084ECuL.toLong(), 0x0000000000000000uL.toLong(), // k = 34
+    0x0000000000000D4AuL.toLong(), 0x0000000000000000uL.toLong(), // k = 35
+    0x0000000000000154uL.toLong(), 0x0000000000000000uL.toLong(), // k = 36
+    0x0000000000000022uL.toLong(), 0x0000000000000000uL.toLong(), // k = 37
+    0x0000000000000003uL.toLong(), 0x0000000000000000uL.toLong(), // k = 38
+)

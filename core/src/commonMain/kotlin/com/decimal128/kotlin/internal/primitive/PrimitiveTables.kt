@@ -310,6 +310,58 @@ fun recip10_128_s(j: Int): Int {
     return RECIP10_128_S[j and 127]
 }
 
+// The one-word reciprocals of 5^k (D128LogBScaleB.kt's quantize entry): for c < 2^64
+// and k in [1, 19], c / 10^k = umulHi(c ushr k, RECIP5_64_M[k]) ushr RECIP5_64_S[k].
+// Index 0 and the padding (zero) are unused; generated from decimal128-c's values
+// (TestDivPow10Recip128.recip5Table checks them).
+private val RECIP5_64_M: LongArray = longArrayOf(
+    0x0000000000000000uL.toLong(), // k = 0
+    0xCCCCCCCCCCCCCCCDuL.toLong(), // k = 1
+    0xA3D70A3D70A3D70BuL.toLong(), // k = 2
+    0x83126E978D4FDF3CuL.toLong(), // k = 3
+    0xD1B71758E219652CuL.toLong(), // k = 4
+    0xA7C5AC471B478424uL.toLong(), // k = 5
+    0x8637BD05AF6C69B6uL.toLong(), // k = 6
+    0xD6BF94D5E57A42BDuL.toLong(), // k = 7
+    0xABCC77118461CEFDuL.toLong(), // k = 8
+    0x89705F4136B4A598uL.toLong(), // k = 9
+    0xDBE6FECEBDEDD5BFuL.toLong(), // k = 10
+    0xAFEBFF0BCB24AAFFuL.toLong(), // k = 11
+    0x8CBCCC096F5088CCuL.toLong(), // k = 12
+    0xE12E13424BB40E14uL.toLong(), // k = 13
+    0xB424DC35095CD810uL.toLong(), // k = 14
+    0x901D7CF73AB0ACDAuL.toLong(), // k = 15
+    0xE69594BEC44DE15CuL.toLong(), // k = 16
+    0xB877AA3236A4B44AuL.toLong(), // k = 17
+    0x9392EE8E921D5D08uL.toLong(), // k = 18
+    0xEC1E4A7DB69561A6uL.toLong(), // k = 19
+    0x0000000000000000uL.toLong(), // k = 20
+    0x0000000000000000uL.toLong(), // k = 21
+    0x0000000000000000uL.toLong(), // k = 22
+    0x0000000000000000uL.toLong(), // k = 23
+    0x0000000000000000uL.toLong(), // k = 24
+    0x0000000000000000uL.toLong(), // k = 25
+    0x0000000000000000uL.toLong(), // k = 26
+    0x0000000000000000uL.toLong(), // k = 27
+    0x0000000000000000uL.toLong(), // k = 28
+    0x0000000000000000uL.toLong(), // k = 29
+    0x0000000000000000uL.toLong(), // k = 30
+    0x0000000000000000uL.toLong(), // k = 31
+)
+private val RECIP5_64_S: IntArray = intArrayOf(
+    0, 2, 4, 6, 9, 11, 13, 16, 18, 20, 23, 25, 27, 30, 32, 34, 37, 39, 41, 44, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+)
+
+/** The reciprocal of 5^k for the one-word quotient by 10^k, k in [1, 19]. */
+fun recip5_64_m(k: Int): Long {
+    return RECIP5_64_M[k and 31]
+}
+
+/** The shift of recip5_64_m's entry k. */
+fun recip5_64_s(k: Int): Int {
+    return RECIP5_64_S[k and 31]
+}
+
 // INV5POW_128[(s shl 1)+0..1] is the inverse of 5^s modulo 2^128, lo/hi dwords, for s in
 // [0, 34]; the rest is padding for the index mask. divExactPow10_128 (an exact division by
 // 10^s: a shift and a multiply by this inverse) is written into its two callers.

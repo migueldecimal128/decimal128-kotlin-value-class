@@ -2,13 +2,17 @@
 
 package com.decimal128.kotlin.internal.core
 
+import com.decimal128.kotlin.internal.primitive.recip5_64_m
+import com.decimal128.kotlin.internal.primitive.recip5_64_s
+import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import java.math.BigInteger
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 
-// The RECIP10_128 table and divPow10Recip_128 (D128LogBScaleB.kt) against
+// The RECIP10_128 table and divPow10Recip_128 (D128LogBScaleB.kt), and the
+// RECIP5_64 one-word reciprocals (PrimitiveTables.kt), against
 // java.math.BigInteger: the table entry for every k, and q and r for every k
 // 0..38 on random values of every width, on values at -1, 0 and +1 of a
 // multiple of 10^k, and on 2^128 - 1.
@@ -25,6 +29,37 @@ class TestDivPow10Recip128 {
         for (k in 0..38) {
             val want = max128.divide(BigInteger.TEN.pow(k))
             assertEquals(want, u128Big(RECIP10_128[2 * k], RECIP10_128[2 * k + 1]), "k=$k")
+        }
+    }
+
+    // RECIP5_64_M / RECIP5_64_S (PrimitiveTables.kt): for every k 1..19,
+    // umulHi(c ushr k, m) ushr s is c / 10^k on random words, on values at -1, 0
+    // and +1 of a multiple of 10^k, and on 2^64 - 1.
+    @Test
+    fun recip5Table() {
+        val rng = Random(5)
+        val max64 = mask64
+        for (k in 1..19) {
+            val p = BigInteger.TEN.pow(k)
+            val m = recip5_64_m(k)
+            val s = recip5_64_s(k)
+            fun check(c: BigInteger) {
+                if (c.signum() < 0 || c.bitLength() > 64) {
+                    return
+                }
+                val w = c.toLong()
+                val got = umulHi_64_64x64(w ushr k, m) ushr s
+                assertEquals(c.divide(p), u128Big(got, 0L), "k=$k c=$c")
+            }
+            repeat(50_000) {
+                val c = u128Big(rng.nextLong(), 0L).shiftRight(rng.nextInt(64))
+                check(c)
+                val mm = c.divide(p).multiply(p)
+                for (dlt in -1L..1L) {
+                    check(mm.add(BigInteger.valueOf(dlt)))
+                }
+            }
+            check(max64)
         }
     }
 

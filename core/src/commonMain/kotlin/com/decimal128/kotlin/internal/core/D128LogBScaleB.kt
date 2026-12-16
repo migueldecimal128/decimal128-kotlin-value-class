@@ -3,6 +3,7 @@
 package com.decimal128.kotlin.internal.core
 
 import com.decimal128.kotlin.Decimal128
+import com.decimal128.kotlin.internal.core.Exception754.EXC754_INEXACT
 
 import com.decimal128.kotlin.internal.core.InvalidCause.QUANTIZE_EXACTLY_ONE_OPERAND_IS_INFINITE
 import com.decimal128.kotlin.internal.core.InvalidCause.QUANTIZE_RESULT_WOULD_EXCEED_PRECISION
@@ -17,6 +18,8 @@ import com.decimal128.kotlin.internal.primitive.U128
 import com.decimal128.kotlin.internal.primitive.carryBitOf
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
+import com.decimal128.kotlin.internal.primitive.recip5_64_m
+import com.decimal128.kotlin.internal.primitive.recip5_64_s
 import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
@@ -143,9 +146,10 @@ internal fun d128_quantumInt_ctxnull(x: Decimal128, ctxnull: Context?): Int {
 // comes from a valid operand, and the coefficient either shrinks (coarser)
 // or is checked against precision up front (finer).
 //
-// `_rnd_ctxnull` is the canonical body (rounding as a value, sink optional);
-// the `_tte` / `_rnd` / `_ctx` rungs below forward into it -- the same factoring
-// as `d128_divide_*` (D128ArithDiv). `quantize` is the sole rounding op with a
+// `_rnd_ctxnull` is the one-word entry (rounding as a value, sink optional);
+// the `_tte` / `_rnd` / `_ctx` rungs below forward into it, and it goes to
+// `d128_quantize_slow_rnd_ctxnull` for every other case -- the same factoring
+// as the add and multiply entries. `quantize` is the sole rounding op with a
 // `_rnd` form; the non-rounding neighbours (scaleB/logB/...) keep bare `_ctxnull`.
 internal fun d128_quantize_tte(x: Decimal128, y: Decimal128): Decimal128 {
     return d128_quantize_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, null)
@@ -159,12 +163,62 @@ internal fun d128_quantize_ctx(x: Decimal128, y: Decimal128, ctx: Context): Deci
     return d128_quantize_rnd_ctxnull(x, y, ctx.round, ctx)
 }
 
-// quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
-// x's sign (IEEE 754-2019 Section 5.3.2). Both operands finite and y's exponent
-// 1 to 34 places above x's -- rounding a computed value to its unit -- is
-// decided by an exact division by 10^d (quantizeCoarser_ctxnull); everything
-// else is the general body's.
+// quantize(x, y), its one-word entry, small enough for HotSpot to inline into the
+// caller as the add and multiply entries are. It takes x finite with a coefficient
+// below 2^64 (which excludes the non-finite values, whose coefficient bits are set),
+// y finite at a quantum of -6143 or more (so the result cannot be subnormal), and a
+// change of quantum of at most 19 digits. To a coarser quantum the coefficient is
+// divided by 10^k with one reciprocal multiply (c ushr k times the reciprocal of
+// 5^k, RECIP5_64_M / RECIP5_64_S) and rounded in the direction given, inexact
+// signaled when digits are dropped; to a finer one it is multiplied by 10^k when
+// the product stays below 2^112, so below 10^34. Round-05up, unnecessary and every
+// other case go to d128_quantize_slow_rnd_ctxnull.
 internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+    val qTarget = d128_qExp(y)
+    val delta = d128_qExp(x) - qTarget
+    if (d128_hi49(x) == 0L && qTarget >= -6143 && (delta + 19).toUInt() <= 38u) {
+        val c = x.ubdLo64
+        val hi = (qTarget.toLong() shl 50) or (x.ubdHi64 and (1L shl 49))
+        if (delta < 0) {
+            val k = -delta
+            val d = pow10_128_dw0(k)
+            var q = umulHi_64_64x64(c ushr k, recip5_64_m(k)) ushr recip5_64_s(k)
+            val r = c - q * d
+            val half = d ushr 1
+            val sign = d128_signFlag(x)
+            val up = when (rounding) {
+                ROUND_TIES_TO_EVEN -> unsignedLT(half, r) || (r == half && (q and 1L) != 0L)
+                ROUND_TIES_TO_AWAY -> !unsignedLT(r, half) && r != 0L
+                ROUND_TOWARD_ZERO -> false
+                ROUND_TOWARD_POSITIVE -> r != 0L && !sign
+                ROUND_TOWARD_NEGATIVE -> r != 0L && sign
+                ROUND_AWAY_FROM_ZERO -> r != 0L
+                else -> return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+            }
+            if (up) {
+                q++ // q <= (2^64 - 1) / 10 + 1: no carry out of the word
+            }
+            if (r != 0L && ctxnull != null) {
+                ctxnull.flags.set(EXC754_INEXACT)
+            }
+            return Decimal128(q, hi)
+        }
+        val p = pow10_128_dw0(delta)
+        val ph = umulHi_64_64x64(c, p)
+        if ((ph ushr 48) == 0L) {
+            return Decimal128(c * p, hi or ph)
+        }
+    }
+    return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+// quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
+// x's sign (IEEE 754-2019 Section 5.3.2), out of line: every case the one-word
+// entry above does not take. Both operands finite and y's exponent 1 to 34
+// places above x's -- rounding a computed value to its unit -- is decided by an
+// exact division by 10^d (quantizeCoarser_ctxnull); the rest is the general
+// body's.
+internal fun d128_quantize_slow_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding < ROUND_05_UP && d128_isFIN(x) && d128_isFIN(y)) {
         val qTarget = d128_qExp(y)
         val d = qTarget - d128_qExp(x)
@@ -176,7 +230,7 @@ internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: I
 }
 
 // The general body of quantize, with no coarser-quantum path: what
-// d128_quantize_rnd_ctxnull falls back on, and what tests compare it with.
+// d128_quantize_slow_rnd_ctxnull falls back on, and what tests compare it with.
 internal fun d128_quantize_general_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).

@@ -136,6 +136,40 @@ internal fun f3Multiply(r: LongArray, a: LongArray, b: LongArray) {
     r[2] = w2
 }
 
+/** r = the high 192 bits of a * a (the C's f3_sqr). */
+internal fun f3Square(r: LongArray, a: LongArray) {
+    val a0 = a[0]
+    val a1 = a[1]
+    val a2 = a[2]
+    // The products of two different words, doubled, and the squares of the words.
+    val c1 = a0 * a1
+    var h = umulHi_64_64x64(a0, a1)
+    val c2 = a0 * a2 + h
+    h = multiplyAddHigh(a0, a2, h, 0L)
+    val c3 = a1 * a2 + h
+    val c4 = multiplyAddHigh(a1, a2, h, 0L)
+    val s0Hi = umulHi_64_64x64(a0, a0)
+    val s1Lo = a1 * a1
+    val s1Hi = umulHi_64_64x64(a1, a1)
+    val s2Lo = a2 * a2
+    val s2Hi = umulHi_64_64x64(a2, a2)
+    var x = c1 shl 1
+    var low = x + s0Hi
+    var c = carryOfSum(x, s0Hi, low)
+    x = (c2 shl 1) or (c1 ushr 63)
+    low = x + s1Lo + c
+    c = carryOfSum(x, s1Lo, low)
+    x = (c3 shl 1) or (c2 ushr 63)
+    val r0 = x + s1Hi + c
+    c = carryOfSum(x, s1Hi, r0)
+    x = (c4 shl 1) or (c3 ushr 63)
+    val r1 = x + s2Lo + c
+    c = carryOfSum(x, s2Lo, r1)
+    r[0] = r0
+    r[1] = r1
+    r[2] = s2Hi + (c4 ushr 63) + c
+}
+
 /** The high 128 bits of the 128-bit a * b, into out {low, high} (the C's mulhi128). */
 private fun multiplyHigh128(out: LongArray, aLo: Long, aHi: Long, bLo: Long, bHi: Long) {
     val xLo = aLo * bHi

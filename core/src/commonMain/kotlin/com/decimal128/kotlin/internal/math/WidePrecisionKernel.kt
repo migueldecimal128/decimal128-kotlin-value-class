@@ -9,6 +9,7 @@ import com.decimal128.kotlin.internal.core.finalize_128_ctxnull
 import com.decimal128.kotlin.internal.primitive.RESIDUE_GT_HALF
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
+import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import com.decimal128.kotlin.internal.primitive.verify
 import kotlin.math.floor
@@ -19,7 +20,8 @@ import kotlin.math.ln
 // simple and right: a port of decimal128-c e8ef54e's WidePrecisionKernel.c and
 // WidePrecisionKernelBody.h, ported from decimal128-c-libbid 648b420 (src/bid_wide.c,
 // src/bid_wide_impl.h), which checks it against a 20,000-bit oracle: exp, ln, the rounding
-// test and the hyperbolic functions; its trig functions follow with their own step.
+// test, the hyperbolic functions, its trig functions and its inverse trig functions (angle), to
+// which the half-revolution forms are added (decimal128-c 853412f).
 // Each operation is right to a few last bits; WIDE_SAFE leaves 80 bits for all of them.
 
 /** The hyperbolic functions (the C's WideHyperbolic). */
@@ -29,6 +31,25 @@ internal const val WIDE_TANH: Int = 2
 internal const val WIDE_ASINH: Int = 3
 internal const val WIDE_ACOSH: Int = 4
 internal const val WIDE_ATANH: Int = 5
+
+/**
+ * The half-revolution kernels: sin, cos, tan and cot of pi g, for g in (0, 1/4] after the exact
+ * reduction of D128TrigPi (the C's WideTrigPi).
+ */
+internal const val WIDE_SIN_PI: Int = 0
+internal const val WIDE_COS_PI: Int = 1
+internal const val WIDE_TAN_PI: Int = 2
+internal const val WIDE_COT_PI: Int = 3
+
+/** sin, cos and tan (the C's WideTrig). */
+internal const val WIDE_SIN: Int = 0
+internal const val WIDE_COS: Int = 1
+internal const val WIDE_TAN: Int = 2
+
+/** The inverse functions of widePrecisionAngle (the C's WideArc). */
+internal const val WIDE_ATAN2: Int = 0
+internal const val WIDE_ASIN: Int = 1
+internal const val WIDE_ACOS: Int = 2
 
 // Constants of the wide-precision kernel, 12 words, least significant first, the top bit of
 // the last word set: decimal128-c-libbid 648b420 src/bid_wide_tables.h (make_wide_tables.py),
@@ -192,7 +213,170 @@ private class WidePrecisionKernel(val bn: Int) {
         v = WideFloat(v.w, v.e, neg)
         return round(v, safe, rounding, ctxnull)
     }
+
+    /** sin a, for 0 <= a <= pi/2 */
+    fun sin(x: WideFloat): WideFloat {
+        val q = a.mul(x, x)
+        var s = a.of(1)
+        for (n in 12 * bn + 12 downTo 1) {
+            s = a.sub(a.of(1), a.divw(a.mul(q, s), (2 * n * (2 * n + 1)).toLong()))
+        }
+        return a.mul(x, s)
+    }
+
+    /** fn of pi g, g = n 10^-k / 2^a in (0, 1/4]: sin pi g, and cos pi g as sin pi (1/2 - g). */
+    fun trigPi(fn: Int, neg: Boolean, nLo: Long, nHi: Long, k: Int, aShift: Int, rounding: Int, ctxnull: Context?): Decimal128? {
+        val g = a.scale(a.pow10(a.of128(nLo, nHi), -k), -aShift)
+        val pi = a.load(WIDE_PI, 2)
+        val sn = sin(a.mul(pi, g))
+        var v = sn
+        if (fn != WIDE_SIN_PI) {
+            val cs = sin(a.mul(pi, a.sub(a.scale(a.of(1), -1), g)))
+            v = if (fn == WIDE_COS_PI) cs else if (fn == WIDE_TAN_PI) a.div(sn, cs) else a.div(cs, sn)
+        }
+        v = WideFloat(v.w, v.e, neg)
+        return round(v, wideSafe, rounding, ctxnull)
+    }
+
+    /**
+     * x / pi, plus 1/2 if asked, is k + f: f's distance to the nearest integer, whether k is odd,
+     * whether f is above 1/2, and 1/2 less that distance. |x| = c 10^q at least 10^-21. The 7
+     * words beyond bn cover 126 bits that a distance can lose, 70 for a small x, and c's 113.
+     */
+    fun turns(cLo: Long, cHi: Long, q0: Int, plusHalf: Boolean): WideTurns {
+        var q = q0
+        val w = LongArray(WIDE_INV_PI_WORDS + 2)
+        val cw = longArrayOf(cLo, cHi)
+        val n = bn + 7 + (if (q > 0) q * 10 / 192 + 1 else 0) // log2(10) / 64 is below 10 / 192
+        wordsMultiply(w, 0, WIDE_INV_PI.copyOfRange(WIDE_INV_PI_WORDS - n, WIDE_INV_PI_WORDS), n, cw, 2)
+        while (q < 0) {
+            val t = fixedPowerOfTenLow(if (q > -19) -q else 19)
+            var r = 0L
+            for (i in n + 1 downTo 0) {
+                val qi = divide128By64(r, w[i], t)
+                r = w[i] - qi * t
+                w[i] = qi
+            }
+            if (q > -19) {
+                break
+            }
+            q += 19
+        }
+        while (q > 0) { // only the lowest word of the integer is kept
+            val t = fixedPowerOfTenLow(if (q < 19) q else 19)
+            var carry = 0L
+            for (i in 0..n) {
+                val lo = w[i] * t
+                val hi = umulHi_64_64x64(w[i], t)
+                val sum = lo + carry
+                w[i] = sum
+                carry = hi + (if (unsignedLT(sum, lo)) 1L else 0L)
+            }
+            q -= 19
+        }
+        if (plusHalf) {
+            val s = w[n - 1] + Long.MIN_VALUE
+            w[n] += if (unsignedLT(s, w[n - 1])) 1L else 0L
+            w[n - 1] = s
+        }
+        val odd = (w[n] and 1L) != 0L
+        val above = w[n - 1] < 0L
+        if (above) {
+            wordsNegate(w, n)
+        }
+        val d = a.norm(w, n, 0, false)
+        wordsNegate(w, n)
+        w[n - 1] = w[n - 1] xor Long.MIN_VALUE
+        return WideTurns(d, odd, above, a.norm(w, n, 0, false))
+    }
+
+    /** sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig. */
+    fun trig(fn: Int, xneg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?): Decimal128? {
+        val pi = a.load(WIDE_PI, 2)
+        val t = turns(cLo, cHi, q, fn == WIDE_COS)
+        var v = sin(a.mul(pi, t.distance))
+        if (fn == WIDE_TAN) {
+            v = a.div(v, sin(a.mul(pi, t.toHalf)))
+        }
+        val neg = if (fn == WIDE_SIN) (xneg != t.odd) else if (fn == WIDE_COS) t.odd else (xneg != t.above)
+        v = WideFloat(v.w, v.e, neg)
+        return round(v, wideSafe, rounding, ctxnull)
+    }
+
+    /**
+     * atan t, for 0 <= t <= 1: y + atan((t cos y - sin y) / (cos y + t sin y)), y = atan t in
+     * double. A t below 2^-64 bn is its own arctangent to more than bn words (atan t = t - t^3/3
+     * + ...).
+     */
+    fun atan(t0: WideFloat): WideFloat {
+        var t = t0
+        if (a.isZero(t) || (t.e < -64 * bn)) {
+            return t
+        }
+        val y = a.ofDouble(kotlin.math.atan(a.toDouble(t)))
+        if (!a.isZero(y)) {
+            val sn = sin(y)
+            val cs = sin(a.sub(a.load(WIDE_PI, 1), y))
+            t = a.div(a.sub(a.mul(t, cs), sn), a.add(cs, a.mul(t, sn)))
+        }
+        if (a.isZero(t)) {
+            return y
+        }
+        val q = a.mul(t, t)
+        var s = a.of(0) // t is below 2^-45
+        for (n in 64 * bn / (-2 * t.e) + 2 downTo 0) {
+            s = a.sub(a.divw(a.of(1), (2 * n + 1).toLong()), a.mul(q, s))
+        }
+        return a.add(y, a.mul(t, s))
+    }
+
+    /**
+     * The angle of the point (xc 10^xq, yc 10^yq), or of (-xc 10^xq, yc 10^yq) if left, in
+     * radians, or divided by pi if pi. Not both are 0. For asin and acos, where one of them is at
+     * most 1 (the other's c and q are not used), the other is the root of 1 less its square, which
+     * is exact for an argument near 1.
+     */
+    fun angle(
+        fn: Int, pi: Boolean, neg: Boolean, left: Boolean, ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long,
+        xq: Int, rounding: Int, ctxnull: Context?,
+    ): Decimal128? {
+        var y = a.pow10(a.of128(ycLo, ycHi), yq)
+        var x = a.pow10(a.of128(xcLo, xcHi), xq)
+        val one = a.of(1)
+        if (fn != WIDE_ATAN2) {
+            val arg = if (fn == WIDE_ASIN) y else x
+            val cLo = if (fn == WIDE_ASIN) ycLo else xcLo
+            val cHi = if (fn == WIDE_ASIN) ycHi else xcHi
+            val q = if (fn == WIDE_ASIN) yq else xq
+            var less = a.sub(one, arg)
+            if ((q <= 0) && (q >= -34)) { // exact, near 1
+                val tLo = fixedPowerOfTenLow(-q)
+                val tHi = fixedPowerOfTenHigh(-q)
+                less = a.pow10(a.of128(tLo - cLo, tHi - cHi - (if (unsignedLT(tLo, cLo)) 1L else 0L)), q)
+            }
+            val root = a.sqrt(a.mul(less, a.add(one, arg)))
+            if (fn == WIDE_ASIN) {
+                x = root
+            } else {
+                y = root
+            }
+        }
+        val d = a.sub(x, y)
+        val half = a.load(WIDE_PI, 1)
+        var v = if (d.neg) a.sub(half, atan(a.div(x, y))) else atan(a.div(y, x))
+        if (left) {
+            v = a.sub(a.load(WIDE_PI, 2), v)
+        }
+        if (pi) {
+            v = a.div(v, a.load(WIDE_PI, 2))
+        }
+        v = WideFloat(v.w, v.e, neg)
+        return round(v, wideSafe, rounding, ctxnull)
+    }
 }
+
+/** The C's turns' results: the distance, whether k is odd, whether f is above 1/2, and 1/2 less the distance. */
+private class WideTurns(val distance: WideFloat, val odd: Boolean, val above: Boolean, val toHalf: WideFloat)
 
 private val WIDE_KERNEL6 = WidePrecisionKernel(6)
 private val WIDE_KERNEL12 = WidePrecisionKernel(12)
@@ -207,6 +391,51 @@ internal fun widePrecisionHyperbolic(
 ): Decimal128 {
     WIDE_KERNEL6.hyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
     WIDE_KERNEL12.hyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    verify("12 words round every result") { false }
+    return D128_QNAN0
+}
+
+/**
+ * fn of pi g, g = n 10^-k / 2^a (n = (nHi:nLo) nonzero, k at least 1, a 0 or 1) in (0, 1/4], with
+ * the sign neg, correctly rounded, with every flag. Never an exact result (D128TrigPi takes
+ * those), and for cos, g at least 10^-18 (D128TrigPi nudges 1 below that) (the C's
+ * widePrecisionTrigPi).
+ */
+internal fun widePrecisionTrigPi(
+    fn: Int, neg: Boolean, nLo: Long, nHi: Long, k: Int, a: Int, rounding: Int, ctxnull: Context?,
+): Decimal128 {
+    WIDE_KERNEL6.trigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
+    WIDE_KERNEL12.trigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
+    verify("12 words round every result") { false }
+    return D128_QNAN0
+}
+
+/**
+ * sin, cos or tan of x = (-1)^xneg c 10^q, c nonzero and |x| at least 10^-21, correctly rounded,
+ * with every flag (the C's widePrecisionTrig).
+ */
+internal fun widePrecisionTrig(
+    fn: Int, xneg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?,
+): Decimal128 {
+    WIDE_KERNEL6.trig(fn, xneg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    WIDE_KERNEL12.trig(fn, xneg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    verify("12 words round every result") { false }
+    return D128_QNAN0
+}
+
+/**
+ * The angle of the point (x, y), x = (-1)^left xc 10^xq and y = yc 10^yq, in radians, or in
+ * half-revolutions if pi, with the sign neg, correctly rounded, with every flag: atan2 (atan is
+ * atan2(y, 1)); for asin, y = c 10^q is the argument and x the root of 1 - y^2; for acos, x is
+ * |argument| and y the root of 1 - x^2. Not both of x and y are 0; asin and acos of an argument
+ * below 1 in magnitude; never an exact result (the C's widePrecisionAngle).
+ */
+internal fun widePrecisionAngle(
+    fn: Int, pi: Boolean, neg: Boolean, left: Boolean, ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long,
+    xq: Int, rounding: Int, ctxnull: Context?,
+): Decimal128 {
+    WIDE_KERNEL6.angle(fn, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)?.let { return it }
+    WIDE_KERNEL12.angle(fn, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)?.let { return it }
     verify("12 words round every result") { false }
     return D128_QNAN0
 }

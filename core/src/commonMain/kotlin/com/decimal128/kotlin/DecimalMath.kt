@@ -47,6 +47,48 @@ import com.decimal128.kotlin.internal.math.d128_exp2_tte
 import com.decimal128.kotlin.internal.math.d128_exp2m1_ctx
 import com.decimal128.kotlin.internal.math.d128_exp2m1_rnd
 import com.decimal128.kotlin.internal.math.d128_exp2m1_tte
+import com.decimal128.kotlin.internal.math.d128_sin_ctx
+import com.decimal128.kotlin.internal.math.d128_sin_rnd
+import com.decimal128.kotlin.internal.math.d128_sin_tte
+import com.decimal128.kotlin.internal.math.d128_cos_ctx
+import com.decimal128.kotlin.internal.math.d128_cos_rnd
+import com.decimal128.kotlin.internal.math.d128_cos_tte
+import com.decimal128.kotlin.internal.math.d128_tan_ctx
+import com.decimal128.kotlin.internal.math.d128_tan_rnd
+import com.decimal128.kotlin.internal.math.d128_tan_tte
+import com.decimal128.kotlin.internal.math.d128_sinPi_ctx
+import com.decimal128.kotlin.internal.math.d128_sinPi_rnd
+import com.decimal128.kotlin.internal.math.d128_sinPi_tte
+import com.decimal128.kotlin.internal.math.d128_cosPi_ctx
+import com.decimal128.kotlin.internal.math.d128_cosPi_rnd
+import com.decimal128.kotlin.internal.math.d128_cosPi_tte
+import com.decimal128.kotlin.internal.math.d128_tanPi_ctx
+import com.decimal128.kotlin.internal.math.d128_tanPi_rnd
+import com.decimal128.kotlin.internal.math.d128_tanPi_tte
+import com.decimal128.kotlin.internal.math.d128_asin_ctx
+import com.decimal128.kotlin.internal.math.d128_asin_rnd
+import com.decimal128.kotlin.internal.math.d128_asin_tte
+import com.decimal128.kotlin.internal.math.d128_acos_ctx
+import com.decimal128.kotlin.internal.math.d128_acos_rnd
+import com.decimal128.kotlin.internal.math.d128_acos_tte
+import com.decimal128.kotlin.internal.math.d128_atan_ctx
+import com.decimal128.kotlin.internal.math.d128_atan_rnd
+import com.decimal128.kotlin.internal.math.d128_atan_tte
+import com.decimal128.kotlin.internal.math.d128_atan2_ctx
+import com.decimal128.kotlin.internal.math.d128_atan2_rnd
+import com.decimal128.kotlin.internal.math.d128_atan2_tte
+import com.decimal128.kotlin.internal.math.d128_asinPi_ctx
+import com.decimal128.kotlin.internal.math.d128_asinPi_rnd
+import com.decimal128.kotlin.internal.math.d128_asinPi_tte
+import com.decimal128.kotlin.internal.math.d128_acosPi_ctx
+import com.decimal128.kotlin.internal.math.d128_acosPi_rnd
+import com.decimal128.kotlin.internal.math.d128_acosPi_tte
+import com.decimal128.kotlin.internal.math.d128_atanPi_ctx
+import com.decimal128.kotlin.internal.math.d128_atanPi_rnd
+import com.decimal128.kotlin.internal.math.d128_atanPi_tte
+import com.decimal128.kotlin.internal.math.d128_atan2Pi_ctx
+import com.decimal128.kotlin.internal.math.d128_atan2Pi_rnd
+import com.decimal128.kotlin.internal.math.d128_atan2Pi_tte
 import com.decimal128.kotlin.internal.math.d128_sinh_ctx
 import com.decimal128.kotlin.internal.math.d128_sinh_rnd
 import com.decimal128.kotlin.internal.math.d128_sinh_tte
@@ -193,6 +235,92 @@ fun Decimal128.exp10m1(): Decimal128 = d128_exp10m1_tte(this)
  * Correctly rounded in every rounding direction.
  */
 fun Decimal128.exp2m1(): Decimal128 = d128_exp2m1_tte(this)
+
+// MARK: - Trigonometric (bare)
+
+/**
+ * The sine of this value in radians, rounded ties-to-even (IEEE 754 `sin`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.sin(): Decimal128 = d128_sin_tte(this)
+
+/**
+ * The cosine of this value in radians, rounded ties-to-even (IEEE 754 `cos`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.cos(): Decimal128 = d128_cos_tte(this)
+
+/**
+ * The tangent of this value in radians, rounded ties-to-even (IEEE 754 `tan`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.tan(): Decimal128 = d128_tan_tte(this)
+
+/**
+ * The sine of pi times this value (this value in half-revolutions), rounded ties-to-even (IEEE 754
+ * `sinPi`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.sinPi(): Decimal128 = d128_sinPi_tte(this)
+
+/**
+ * The cosine of pi times this value (this value in half-revolutions), rounded ties-to-even (IEEE
+ * 754 `cosPi`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.cosPi(): Decimal128 = d128_cosPi_tte(this)
+
+/**
+ * The tangent of pi times this value (this value in half-revolutions), rounded ties-to-even (IEEE
+ * 754 `tanPi`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.tanPi(): Decimal128 = d128_tanPi_tte(this)
+
+/**
+ * The arcsine of this value, in radians, rounded ties-to-even (IEEE 754 `asin`). Correctly rounded
+ * in every rounding direction.
+ */
+fun Decimal128.asin(): Decimal128 = d128_asin_tte(this)
+
+/**
+ * The arccosine of this value, in radians, rounded ties-to-even (IEEE 754 `acos`). Correctly
+ * rounded in every rounding direction.
+ */
+fun Decimal128.acos(): Decimal128 = d128_acos_tte(this)
+
+/**
+ * The arctangent of this value, in radians, rounded ties-to-even (IEEE 754 `atan`). Correctly
+ * rounded in every rounding direction.
+ */
+fun Decimal128.atan(): Decimal128 = d128_atan_tte(this)
+
+/**
+ * The angle of the point (x, this value), this value being y, in radians, rounded ties-to-even
+ * (IEEE 754 `atan2(y, x)`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.atan2(x: Decimal128): Decimal128 = d128_atan2_tte(this, x)
+
+/**
+ * The arcsine of this value, in half-revolutions (`asin x / pi`), rounded ties-to-even (IEEE 754
+ * `asinPi`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.asinPi(): Decimal128 = d128_asinPi_tte(this)
+
+/**
+ * The arccosine of this value, in half-revolutions (`acos x / pi`), rounded ties-to-even (IEEE 754
+ * `acosPi`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.acosPi(): Decimal128 = d128_acosPi_tte(this)
+
+/**
+ * The arctangent of this value, in half-revolutions (`atan x / pi`), rounded ties-to-even (IEEE 754
+ * `atanPi`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.atanPi(): Decimal128 = d128_atanPi_tte(this)
+
+/**
+ * The angle of the point (x, this value), this value being y, in half-revolutions, rounded
+ * ties-to-even (IEEE 754 `atan2Pi(y, x)`). Correctly rounded in every rounding direction.
+ */
+fun Decimal128.atan2Pi(x: Decimal128): Decimal128 = d128_atan2Pi_tte(this, x)
 
 // MARK: - Hyperbolic (bare)
 
@@ -401,6 +529,90 @@ fun DecimalContext.exp10m1(x: Decimal128): Decimal128 = d128_exp10m1_ctx(x, core
 fun DecimalContext.exp2m1(x: Decimal128): Decimal128 = d128_exp2m1_ctx(x, core)
 
 /**
+ * The sine `sin x`, x in radians (IEEE 754 `sin`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.sin(x: Decimal128): Decimal128 = d128_sin_ctx(x, core)
+
+/**
+ * The cosine `cos x`, x in radians (IEEE 754 `cos`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.cos(x: Decimal128): Decimal128 = d128_cos_ctx(x, core)
+
+/**
+ * The tangent `tan x`, x in radians (IEEE 754 `tan`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.tan(x: Decimal128): Decimal128 = d128_tan_ctx(x, core)
+
+/**
+ * The sine of pi x, `sin(pi x)` (IEEE 754 `sinPi`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.sinPi(x: Decimal128): Decimal128 = d128_sinPi_ctx(x, core)
+
+/**
+ * The cosine of pi x, `cos(pi x)` (IEEE 754 `cosPi`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.cosPi(x: Decimal128): Decimal128 = d128_cosPi_ctx(x, core)
+
+/**
+ * The tangent of pi x, `tan(pi x)` (IEEE 754 `tanPi`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.tanPi(x: Decimal128): Decimal128 = d128_tanPi_ctx(x, core)
+
+/**
+ * The arcsine `asin x`, in radians (IEEE 754 `asin`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.asin(x: Decimal128): Decimal128 = d128_asin_ctx(x, core)
+
+/**
+ * The arccosine `acos x`, in radians (IEEE 754 `acos`), flag-tracked through this context.
+ * Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.acos(x: Decimal128): Decimal128 = d128_acos_ctx(x, core)
+
+/**
+ * The arctangent `atan x`, in radians (IEEE 754 `atan`), flag-tracked through this context.
+ * Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.atan(x: Decimal128): Decimal128 = d128_atan_ctx(x, core)
+
+/**
+ * The angle of the point (x, y) in radians (IEEE 754 `atan2(y, x)`, y first), flag-tracked through
+ * this context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.atan2(y: Decimal128, x: Decimal128): Decimal128 = d128_atan2_ctx(y, x, core)
+
+/**
+ * The arcsine in half-revolutions, `asin(x) / pi` (IEEE 754 `asinPi`), flag-tracked through this
+ * context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.asinPi(x: Decimal128): Decimal128 = d128_asinPi_ctx(x, core)
+
+/**
+ * The arccosine in half-revolutions, `acos(x) / pi` (IEEE 754 `acosPi`), flag-tracked through this
+ * context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.acosPi(x: Decimal128): Decimal128 = d128_acosPi_ctx(x, core)
+
+/**
+ * The arctangent in half-revolutions, `atan(x) / pi` (IEEE 754 `atanPi`), flag-tracked through this
+ * context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.atanPi(x: Decimal128): Decimal128 = d128_atanPi_ctx(x, core)
+
+/**
+ * The angle of the point (x, y) in half-revolutions (IEEE 754 `atan2Pi(y, x)`, y first),
+ * flag-tracked through this context. Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.atan2Pi(y: Decimal128, x: Decimal128): Decimal128 = d128_atan2Pi_ctx(y, x, core)
+
+/**
  * The hyperbolic sine `sinh x` (IEEE 754 `sinh`), flag-tracked through this context. Correctly
  * rounded in every rounding direction.
  */
@@ -582,6 +794,90 @@ fun Rounding.exp10m1(x: Decimal128): Decimal128 = d128_exp10m1_rnd(x, code)
  * `2^x - 1`, rounded in this direction. Correctly rounded in every rounding direction.
  */
 fun Rounding.exp2m1(x: Decimal128): Decimal128 = d128_exp2m1_rnd(x, code)
+
+/**
+ * The sine `sin x`, x in radians (IEEE 754 `sin`), rounded in this direction. Correctly rounded in
+ * every rounding direction.
+ */
+fun Rounding.sin(x: Decimal128): Decimal128 = d128_sin_rnd(x, code)
+
+/**
+ * The cosine `cos x`, x in radians (IEEE 754 `cos`), rounded in this direction. Correctly rounded
+ * in every rounding direction.
+ */
+fun Rounding.cos(x: Decimal128): Decimal128 = d128_cos_rnd(x, code)
+
+/**
+ * The tangent `tan x`, x in radians (IEEE 754 `tan`), rounded in this direction. Correctly rounded
+ * in every rounding direction.
+ */
+fun Rounding.tan(x: Decimal128): Decimal128 = d128_tan_rnd(x, code)
+
+/**
+ * The sine of pi x, `sin(pi x)` (IEEE 754 `sinPi`), rounded in this direction. Correctly rounded in
+ * every rounding direction.
+ */
+fun Rounding.sinPi(x: Decimal128): Decimal128 = d128_sinPi_rnd(x, code)
+
+/**
+ * The cosine of pi x, `cos(pi x)` (IEEE 754 `cosPi`), rounded in this direction. Correctly rounded
+ * in every rounding direction.
+ */
+fun Rounding.cosPi(x: Decimal128): Decimal128 = d128_cosPi_rnd(x, code)
+
+/**
+ * The tangent of pi x, `tan(pi x)` (IEEE 754 `tanPi`), rounded in this direction. Correctly rounded
+ * in every rounding direction.
+ */
+fun Rounding.tanPi(x: Decimal128): Decimal128 = d128_tanPi_rnd(x, code)
+
+/**
+ * The arcsine `asin x`, in radians (IEEE 754 `asin`), rounded in this direction. Correctly rounded
+ * in every rounding direction.
+ */
+fun Rounding.asin(x: Decimal128): Decimal128 = d128_asin_rnd(x, code)
+
+/**
+ * The arccosine `acos x`, in radians (IEEE 754 `acos`), rounded in this direction. Correctly
+ * rounded in every rounding direction.
+ */
+fun Rounding.acos(x: Decimal128): Decimal128 = d128_acos_rnd(x, code)
+
+/**
+ * The arctangent `atan x`, in radians (IEEE 754 `atan`), rounded in this direction. Correctly
+ * rounded in every rounding direction.
+ */
+fun Rounding.atan(x: Decimal128): Decimal128 = d128_atan_rnd(x, code)
+
+/**
+ * The angle of the point (x, y) in radians (IEEE 754 `atan2(y, x)`, y first), rounded in this
+ * direction. Correctly rounded in every rounding direction.
+ */
+fun Rounding.atan2(y: Decimal128, x: Decimal128): Decimal128 = d128_atan2_rnd(y, x, code)
+
+/**
+ * The arcsine in half-revolutions, `asin(x) / pi` (IEEE 754 `asinPi`), rounded in this direction.
+ * Correctly rounded in every rounding direction.
+ */
+fun Rounding.asinPi(x: Decimal128): Decimal128 = d128_asinPi_rnd(x, code)
+
+/**
+ * The arccosine in half-revolutions, `acos(x) / pi` (IEEE 754 `acosPi`), rounded in this direction.
+ * Correctly rounded in every rounding direction.
+ */
+fun Rounding.acosPi(x: Decimal128): Decimal128 = d128_acosPi_rnd(x, code)
+
+/**
+ * The arctangent in half-revolutions, `atan(x) / pi` (IEEE 754 `atanPi`), rounded in this
+ * direction. Correctly rounded in every rounding direction.
+ */
+fun Rounding.atanPi(x: Decimal128): Decimal128 = d128_atanPi_rnd(x, code)
+
+/**
+ * The angle of the point (x, y) in half-revolutions (IEEE 754 `atan2Pi(y, x)`, y first), rounded in
+ * this direction. Correctly rounded in every rounding direction.
+ */
+fun Rounding.atan2Pi(y: Decimal128, x: Decimal128): Decimal128 = d128_atan2Pi_rnd(y, x, code)
 
 /**
  * The hyperbolic sine `sinh x` (IEEE 754 `sinh`), rounded in this direction. Correctly rounded in

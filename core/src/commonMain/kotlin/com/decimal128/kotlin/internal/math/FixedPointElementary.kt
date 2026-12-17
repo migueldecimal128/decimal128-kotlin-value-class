@@ -24,10 +24,11 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // divideByLn10 (src/bid128_log.c); d128bid_fixed_decimal and d128bid_fixed_round
 // (src/bid_fixed.c). A port of decimal128-c's FixedPointElementary.c. Where c-libbid goes on
 // to its 512-bit series or its wide path, or nudges a short number, these return null and the
-// caller's multiple-precision path decides. 2^x is d128bid_exp2 (src/bid128_exp.c, 7180e91)
-// without its whole numbers, which the caller takes. 2^x - 1, 10^x - 1 and the logs of 1 + x
-// in bases 2 and 10, which c-libbid does not have, are its e^x - 1 on x ln 2 and x ln 10 and
-// its ln(1 + x) divided as its log2 and log10 divide ln x.
+// caller's multiple-precision path decides, except that the log of 1 + x nudges a tiny x as
+// d128bid_log1p does (d128bid_nudge, src/bid_wide.c). 2^x is d128bid_exp2 (src/bid128_exp.c,
+// 7180e91) without its whole numbers, which the caller takes. 2^x - 1, 10^x - 1 and the logs
+// of 1 + x in bases 2 and 10, which c-libbid does not have, are its e^x - 1 on x ln 2 and x ln
+// 10 and its ln(1 + x) divided as its log2 and log10 divide ln x.
 //
 // exp, exp2, exp10, e^x - 1, 2^x - 1, 10^x - 1, ln, log2, log10 and ln(1 + x) in its three
 // bases in fixed
@@ -129,6 +130,37 @@ private fun roundFixed(
         neg, e10, fromLoHi_128_64x64(zLo, zHi), if (aboveHalf) RESIDUE_GT_HALF else RESIDUE_LT_HALF, rounding,
         ctxnull,
     )
+}
+
+/**
+ * A result very slightly above (or, when !above, below) c * 10^q in magnitude, by less than a
+ * tenth of a unit in the 34th digit: d128bid_nudge (decimal128-c-libbid src/bid_wide.c) (the
+ * C's fixedNudge).
+ */
+private fun fixedNudge(
+    neg: Boolean, cLo0: Long, cHi0: Long, q0: Int, above: Boolean, rounding: Int, ctxnull: Context?,
+): Decimal128 {
+    var cLo = cLo0
+    var cHi = cHi0
+    val pad = 34 - digitLen_u128(cLo, cHi)
+    var k = pad
+    while (k > 0) { // c * 10^pad < 10^34, so no step overflows
+        val t = fixedPowerOfTenLow(if (k < 19) k else 19)
+        cHi = umulHi_64_64x64(cLo, t) + cHi * t
+        cLo *= t
+        k -= 19
+    }
+    var q = q0 - pad
+    if (above) {
+        return roundFixed(neg, cLo, cHi, false, q, rounding, ctxnull)
+    }
+    // 10^33 less a little is 10^34 - 1 tenths and a little
+    if ((cHi == fixedPowerOfTenHigh(33)) && (cLo == fixedPowerOfTenLow(33))) {
+        cLo = fixedPowerOfTenLow(34)
+        cHi = fixedPowerOfTenHigh(34)
+        q--
+    }
+    return roundFixed(neg, cLo - 1, cHi - (if (cLo == 0L) 1L else 0L), true, q, rounding, ctxnull)
 }
 
 /** fixedDecimal, then rounded (the C's fixedRound). */
@@ -576,8 +608,11 @@ internal fun fixedPointLog(x: Decimal128, base: Int, rounding: Int, ctxnull: Con
  */
 internal fun fixedPointLogOnePlus(x: Decimal128, base: Int, rounding: Int, ctxnull: Context?): Decimal128? {
     val a = fixedOperand(x)
-    if (a.sci < -35) {
-        return null
+    if (a.sci < -35) { // ln(1 + x) is x - x^2 / 2: x nudged; in base 2 or 10 it is not
+        if (base != FIXED_POINT_BASE_E) {
+            return null
+        }
+        return fixedNudge(a.neg, a.cLo, a.cHi, a.q, a.neg, rounding, ctxnull)
     }
     var q = a.q
     val w = LongArray(7) // 1 + x = w * 10^q, exactly

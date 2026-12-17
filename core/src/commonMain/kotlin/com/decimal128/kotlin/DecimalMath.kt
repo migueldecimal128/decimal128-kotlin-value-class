@@ -47,6 +47,24 @@ import com.decimal128.kotlin.internal.math.d128_exp2_tte
 import com.decimal128.kotlin.internal.math.d128_exp2m1_ctx
 import com.decimal128.kotlin.internal.math.d128_exp2m1_rnd
 import com.decimal128.kotlin.internal.math.d128_exp2m1_tte
+import com.decimal128.kotlin.internal.math.d128_sinh_ctx
+import com.decimal128.kotlin.internal.math.d128_sinh_rnd
+import com.decimal128.kotlin.internal.math.d128_sinh_tte
+import com.decimal128.kotlin.internal.math.d128_cosh_ctx
+import com.decimal128.kotlin.internal.math.d128_cosh_rnd
+import com.decimal128.kotlin.internal.math.d128_cosh_tte
+import com.decimal128.kotlin.internal.math.d128_tanh_ctx
+import com.decimal128.kotlin.internal.math.d128_tanh_rnd
+import com.decimal128.kotlin.internal.math.d128_tanh_tte
+import com.decimal128.kotlin.internal.math.d128_asinh_ctx
+import com.decimal128.kotlin.internal.math.d128_asinh_rnd
+import com.decimal128.kotlin.internal.math.d128_asinh_tte
+import com.decimal128.kotlin.internal.math.d128_acosh_ctx
+import com.decimal128.kotlin.internal.math.d128_acosh_rnd
+import com.decimal128.kotlin.internal.math.d128_acosh_tte
+import com.decimal128.kotlin.internal.math.d128_atanh_ctx
+import com.decimal128.kotlin.internal.math.d128_atanh_rnd
+import com.decimal128.kotlin.internal.math.d128_atanh_tte
 import com.decimal128.kotlin.internal.math.d128_hypot_ctx
 import com.decimal128.kotlin.internal.math.d128_hypot_rnd
 import com.decimal128.kotlin.internal.math.d128_hypot_tte
@@ -175,6 +193,44 @@ fun Decimal128.exp10m1(): Decimal128 = d128_exp10m1_tte(this)
  * Correctly rounded in every rounding direction.
  */
 fun Decimal128.exp2m1(): Decimal128 = d128_exp2m1_tte(this)
+
+// MARK: - Hyperbolic (bare)
+
+/**
+ * The hyperbolic sine of this value, rounded ties-to-even (IEEE 754 `sinh`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.sinh(): Decimal128 = d128_sinh_tte(this)
+
+/**
+ * The hyperbolic cosine of this value, rounded ties-to-even (IEEE 754 `cosh`). Correctly rounded in
+ * every rounding direction.
+ */
+fun Decimal128.cosh(): Decimal128 = d128_cosh_tte(this)
+
+/**
+ * The hyperbolic tangent of this value, rounded ties-to-even (IEEE 754 `tanh`). Correctly rounded
+ * in every rounding direction.
+ */
+fun Decimal128.tanh(): Decimal128 = d128_tanh_tte(this)
+
+/**
+ * The inverse hyperbolic sine of this value, rounded ties-to-even (IEEE 754 `asinh`). Correctly
+ * rounded in every rounding direction.
+ */
+fun Decimal128.asinh(): Decimal128 = d128_asinh_tte(this)
+
+/**
+ * The inverse hyperbolic cosine of this value, rounded ties-to-even (IEEE 754 `acosh`). Correctly
+ * rounded in every rounding direction.
+ */
+fun Decimal128.acosh(): Decimal128 = d128_acosh_tte(this)
+
+/**
+ * The inverse hyperbolic tangent of this value, rounded ties-to-even (IEEE 754 `atanh`). Correctly
+ * rounded in every rounding direction.
+ */
+fun Decimal128.atanh(): Decimal128 = d128_atanh_tte(this)
 
 // MARK: - Power (integer exponent, bare)
 
@@ -345,6 +401,42 @@ fun DecimalContext.exp10m1(x: Decimal128): Decimal128 = d128_exp10m1_ctx(x, core
 fun DecimalContext.exp2m1(x: Decimal128): Decimal128 = d128_exp2m1_ctx(x, core)
 
 /**
+ * The hyperbolic sine `sinh x` (IEEE 754 `sinh`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.sinh(x: Decimal128): Decimal128 = d128_sinh_ctx(x, core)
+
+/**
+ * The hyperbolic cosine `cosh x` (IEEE 754 `cosh`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.cosh(x: Decimal128): Decimal128 = d128_cosh_ctx(x, core)
+
+/**
+ * The hyperbolic tangent `tanh x` (IEEE 754 `tanh`), flag-tracked through this context. Correctly
+ * rounded in every rounding direction.
+ */
+fun DecimalContext.tanh(x: Decimal128): Decimal128 = d128_tanh_ctx(x, core)
+
+/**
+ * The inverse hyperbolic sine `asinh x` (IEEE 754 `asinh`), flag-tracked through this context.
+ * Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.asinh(x: Decimal128): Decimal128 = d128_asinh_ctx(x, core)
+
+/**
+ * The inverse hyperbolic cosine `acosh x` (IEEE 754 `acosh`), flag-tracked through this context.
+ * Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.acosh(x: Decimal128): Decimal128 = d128_acosh_ctx(x, core)
+
+/**
+ * The inverse hyperbolic tangent `atanh x` (IEEE 754 `atanh`), flag-tracked through this context.
+ * Correctly rounded in every rounding direction.
+ */
+fun DecimalContext.atanh(x: Decimal128): Decimal128 = d128_atanh_ctx(x, core)
+
+/**
  * `x^n` for an integer power `n` (IEEE 754 `pown`), flag-tracked. Correctly rounded in every
  * rounding direction.
  */
@@ -490,6 +582,42 @@ fun Rounding.exp10m1(x: Decimal128): Decimal128 = d128_exp10m1_rnd(x, code)
  * `2^x - 1`, rounded in this direction. Correctly rounded in every rounding direction.
  */
 fun Rounding.exp2m1(x: Decimal128): Decimal128 = d128_exp2m1_rnd(x, code)
+
+/**
+ * The hyperbolic sine `sinh x` (IEEE 754 `sinh`), rounded in this direction. Correctly rounded in
+ * every rounding direction.
+ */
+fun Rounding.sinh(x: Decimal128): Decimal128 = d128_sinh_rnd(x, code)
+
+/**
+ * The hyperbolic cosine `cosh x` (IEEE 754 `cosh`), rounded in this direction. Correctly rounded in
+ * every rounding direction.
+ */
+fun Rounding.cosh(x: Decimal128): Decimal128 = d128_cosh_rnd(x, code)
+
+/**
+ * The hyperbolic tangent `tanh x` (IEEE 754 `tanh`), rounded in this direction. Correctly rounded
+ * in every rounding direction.
+ */
+fun Rounding.tanh(x: Decimal128): Decimal128 = d128_tanh_rnd(x, code)
+
+/**
+ * The inverse hyperbolic sine `asinh x` (IEEE 754 `asinh`), rounded in this direction. Correctly
+ * rounded in every rounding direction.
+ */
+fun Rounding.asinh(x: Decimal128): Decimal128 = d128_asinh_rnd(x, code)
+
+/**
+ * The inverse hyperbolic cosine `acosh x` (IEEE 754 `acosh`), rounded in this direction. Correctly
+ * rounded in every rounding direction.
+ */
+fun Rounding.acosh(x: Decimal128): Decimal128 = d128_acosh_rnd(x, code)
+
+/**
+ * The inverse hyperbolic tangent `atanh x` (IEEE 754 `atanh`), rounded in this direction. Correctly
+ * rounded in every rounding direction.
+ */
+fun Rounding.atanh(x: Decimal128): Decimal128 = d128_atanh_rnd(x, code)
 
 /**
  * `x^n` for an integer power `n` (IEEE 754 `pown`), rounded in this direction. Correctly rounded in

@@ -48,5 +48,6 @@ internal object InvalidCause {
     const val QUANTUM_OF_NON_FINITE = 31
     const val DIV_INT_OVERFLOWS_COEFFICIENT = 32 // e.g. 10^34 / 10^-16
     const val CONVERT_NON_FINITE_TO_INTEGER = 33
-    const val OTHER = 34
+    const val OUTSIDE_DOMAIN = 34 // e.g. acosh(0.5), atanh(2)
+    const val OTHER = 35
 }

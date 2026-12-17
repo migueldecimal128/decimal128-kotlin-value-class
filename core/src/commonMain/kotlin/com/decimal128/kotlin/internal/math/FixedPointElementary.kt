@@ -59,16 +59,16 @@ private val FIXED_INVLN10_HIGH: LongArray = FIXED_INVLN10_512.copyOfRange(4, 8)
  * The result of fixedDecimal: its 34 digits z (zHi:zLo), the power of ten of its first
  * digit, and whether the fraction after z is above a half.
  */
-private value class FixedDecimalResult(val zLo: Long, val zHi: Long, val firstDigit: Int, val aboveHalf: Boolean)
+internal value class FixedDecimalResult(val zLo: Long, val zHi: Long, val firstDigit: Int, val aboveHalf: Boolean)
 
 /**
  * m / 2^sh (m has n words, at most 9, sh at least 192) as its 34 digits z * 10^(firstDigit -
  * 33), firstDigit being the power of ten of the first digit, guessed as guess and corrected
  * up to three times, and whether the fraction after z is above a half. null when the
- * fraction is within 2^-window of 0 or of a half, so that the error might change the
- * rounding (the C's fixedDecimal).
+ * fraction is within 2^-window (window at most 256) of 0 or of a half, so that an error below
+ * that might change the rounding (the C's fixedDecimal).
  */
-private fun fixedDecimal(m: LongArray, n: Int, sh: Int, guess: Int, window: Int): FixedDecimalResult? {
+internal fun fixedDecimal(m: LongArray, n: Int, sh: Int, guess: Int, window: Int): FixedDecimalResult? {
     var d = guess
     val p = LongArray(14)
     val o = LongArray(7) // 256 fraction bits, then 192 integer bits
@@ -123,7 +123,7 @@ private fun fixedDecimal(m: LongArray, n: Int, sh: Int, guess: Int, window: Int)
 }
 
 /** z * 10^e10 and a fraction after it that is neither 0 nor a half, rounded (the C's roundFixed). */
-private fun roundFixed(
+internal fun roundFixed(
     neg: Boolean, zLo: Long, zHi: Long, aboveHalf: Boolean, e10: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128 {
     return finalize_128_ctxnull(
@@ -133,11 +133,12 @@ private fun roundFixed(
 }
 
 /**
- * A result very slightly above (or, when !above, below) c * 10^q in magnitude, by less than a
- * tenth of a unit in the 34th digit: d128bid_nudge (decimal128-c-libbid src/bid_wide.c) (the
- * C's fixedNudge).
+ * A result very slightly above (or, when !above, below) c * 10^q in magnitude, c nonzero, by
+ * less than a tenth of a unit in the 34th digit, rounded (inexact): for an f(x) that differs
+ * from x, or from 1, by far less than that. d128bid_nudge (decimal128-c-libbid
+ * src/bid_wide.c) (the C's fixedNudge).
  */
-private fun fixedNudge(
+internal fun fixedNudge(
     neg: Boolean, cLo0: Long, cHi0: Long, q0: Int, above: Boolean, rounding: Int, ctxnull: Context?,
 ): Decimal128 {
     var cLo = cLo0

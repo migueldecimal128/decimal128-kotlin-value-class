@@ -152,7 +152,7 @@ private fun rootExact(r: LongArray, n: LongArray): Boolean {
     val u = LongArray(3)
     val t = LongArray(3)
     for (i in 0 until 2) {
-        f3Multiply(u, q, q)
+        f3Square(u, q)
         f3Multiply(u, u, a) // near 1/4
         val low = unsignedLT(u[2], quarter[2])
         if (low) {
@@ -174,7 +174,7 @@ private fun rootExact(r: LongArray, n: LongArray): Boolean {
     val p = LongArray(6)
     val e = LongArray(6)
     while (true) { // r is right, or off by one
-        wordsMultiply(p, 0, r, 3, r, 3)
+        wordsSquare(p, r, 3)
         var b = 0L
         var any = 0L
         for (i in 0 until 6) {
@@ -267,8 +267,8 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
     val r = LongArray(3)
     timesPow10(u, aLo, aHi, qa - e)
     timesPow10(v, bLo, bHi, qb - e)
-    wordsMultiply(p, 0, u, 3, u, 3)
-    wordsMultiply(s, 0, v, 3, v, 3)
+    wordsSquare(p, u, 3)
+    wordsSquare(s, v, 3)
     var c = 0L
     for (i in 0 until 6) {
         val sum = p[i] + s[i] + c

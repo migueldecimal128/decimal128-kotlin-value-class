@@ -83,7 +83,7 @@ private class WidePrecisionKernel(val bn: Int) {
             s = a.add(a.of(1), a.divw(a.mul(s, r), n.toLong()))
         }
         for (i in 0 until 12) {
-            s = a.mul(s, s)
+            s = a.sqr(s)
         }
         return a.scale(s, k)
     }
@@ -203,7 +203,7 @@ private class WidePrecisionKernel(val bn: Int) {
             if (fn == WIDE_ATANH) {
                 v = a.scale(ln(a.div(a.add(one, x), less)), -1)
             } else {
-                val sq = if (fn == WIDE_ACOSH) a.mul(less, a.add(x, one)) else a.add(a.mul(x, x), one)
+                val sq = if (fn == WIDE_ACOSH) a.mul(less, a.add(x, one)) else a.add(a.sqr(x), one)
                 v = ln(a.add(x, a.sqrt(sq)))
             }
             if (v.e < 0) {
@@ -216,7 +216,7 @@ private class WidePrecisionKernel(val bn: Int) {
 
     /** sin a, for 0 <= a <= pi/2 */
     fun sin(x: WideFloat): WideFloat {
-        val q = a.mul(x, x)
+        val q = a.sqr(x)
         var s = a.of(1)
         for (n in 12 * bn + 12 downTo 1) {
             s = a.sub(a.of(1), a.divw(a.mul(q, s), (2 * n * (2 * n + 1)).toLong()))
@@ -322,7 +322,7 @@ private class WidePrecisionKernel(val bn: Int) {
         if (a.isZero(t)) {
             return y
         }
-        val q = a.mul(t, t)
+        val q = a.sqr(t)
         var s = a.of(0) // t is below 2^-45
         for (n in 64 * bn / (-2 * t.e) + 2 downTo 0) {
             s = a.sub(a.divw(a.of(1), (2 * n + 1).toLong()), a.mul(q, s))

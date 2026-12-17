@@ -67,6 +67,13 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         return norm(p, 2 * bn, a.e + b.e, a.neg != b.neg)
     }
 
+    /** a^2, the same as mul(a, a): the exact square, normalized (the C's sqr). */
+    fun sqr(a: WideFloat): WideFloat {
+        val p = LongArray(2 * bn)
+        wordsSquare(p, a.w, bn)
+        return norm(p, 2 * bn, 2 * a.e, false)
+    }
+
     fun mulw(a: WideFloat, m: Long): WideFloat {
         val p = LongArray(bn + 1)
         wordsMultiply(p, 0, longArrayOf(m), 1, a.w, bn)
@@ -192,7 +199,7 @@ internal class WidePrecisionArithmetic(val bn: Int) {
             if ((n and 1) != 0) {
                 r = mul(r, p)
             }
-            p = mul(p, p)
+            p = sqr(p)
             n = n shr 1
         }
         return if (j < 0) div(a, r) else mul(a, r)
@@ -208,7 +215,7 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         var r = ofDouble(1 / sqrt(toDouble(a)))
         var bits = 50
         while (bits < 64 * bn) {
-            val t = sub(of(1), mul(a, mul(r, r)))
+            val t = sub(of(1), mul(a, sqr(r)))
             r = add(r, scale(mul(r, t), -1))
             bits *= 2
         }

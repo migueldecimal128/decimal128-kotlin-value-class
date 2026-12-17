@@ -146,7 +146,7 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     // rem = R - s^2, at most 2s
     val sq = LongArray(8)
     val rem = LongArray(4)
-    wordsMultiply(sq, 0, s, 4, s, 4)
+    wordsSquare(sq, s, 4)
     var b = 0L
     for (i in 0 until 4) {
         val v = r[i] - sq[i] - b

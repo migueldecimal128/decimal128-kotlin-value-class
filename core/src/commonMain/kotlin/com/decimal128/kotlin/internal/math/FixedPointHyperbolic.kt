@@ -163,7 +163,7 @@ private fun atanhOverX(x2: WideFloat): WideFloat {
  * for a short x, whose first terms can be exact in 34 digits: cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
  */
 private fun nearZero(fn: Int, neg: Boolean, x: WideFloat, rounding: Int, ctxnull: Context?): Decimal128? {
-    val x2 = W4.mul(x, x)
+    val x2 = W4.sqr(x)
     val v = when (fn) {
         WIDE_SINH -> W4.mul(x, sinhOverX(x2))
         WIDE_COSH -> coshSeries(x2)
@@ -252,7 +252,7 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
         return nearZero(fn, neg, x, rounding, ctxnull)
     }
     if (fn == WIDE_ASINH) {
-        lnOfValue(W4.add(x, W4.sqrt(W4.add(W4.mul(x, x), one))), s) // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(W4.add(x, W4.sqrt(W4.add(W4.sqr(x), one))), s) // ln(|x| + sqrt(x^2 + 1))
         return roundLogarithm(s, false, neg, rounding, ctxnull)
     }
     // |x - 1|, exactly when q is from -34 to 0

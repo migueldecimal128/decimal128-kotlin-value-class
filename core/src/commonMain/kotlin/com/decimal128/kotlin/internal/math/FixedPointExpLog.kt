@@ -220,6 +220,48 @@ internal fun wordsMultiply(r: LongArray, ro: Int, a: LongArray, na: Int, b: Long
     }
 }
 
+/**
+ * r[0 ..< 2n] = a * a, as wordsMultiply(r, 0, a, n, a, n) gives it: the products of two different
+ * words once, doubled, then the squares of the words (the C's words_sqr).
+ */
+internal fun wordsSquare(r: LongArray, a: LongArray, n: Int) {
+    for (i in 0 until 2 * n) {
+        r[i] = 0L
+    }
+    for (i in 0 until n) {
+        var c = 0L
+        val ai = a[i]
+        for (j in i + 1 until n) {
+            val aj = a[j]
+            val rij = r[i + j]
+            val hi = multiplyAddHigh(ai, aj, rij, c)
+            r[i + j] = ai * aj + rij + c
+            c = hi
+        }
+        r[i + n] = c
+    }
+    var top = 0L
+    for (i in 0 until 2 * n) {
+        val w = r[i]
+        r[i] = (w shl 1) or top
+        top = w ushr 63
+    }
+    var c = 0L
+    for (i in 0 until n) {
+        val ai = a[i]
+        val sLo = ai * ai
+        val sHi = umulHi_64_64x64(ai, ai)
+        var w = r[2 * i]
+        var sum = w + sLo + c
+        c = carryOfSum(w, sLo, sum)
+        r[2 * i] = sum
+        w = r[2 * i + 1]
+        sum = w + sHi + c
+        c = carryOfSum(w, sHi, sum)
+        r[2 * i + 1] = sum
+    }
+}
+
 /** r[0 ..< n] = a[0 ..< na] >> s (the C's words_shr). */
 internal fun wordsShiftRight(r: LongArray, n: Int, a: LongArray, na: Int, s: Int) {
     val ws = s shr 6
@@ -388,7 +430,7 @@ internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
         f3Add(p, FIXED_FACT[n], tmp)
     }
     val e = LongArray(3)
-    f3Multiply(e, s, s)
+    f3Square(e, s)
     f3Multiply(e, e, p)
     f3Add(e, s, e)
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
@@ -566,7 +608,7 @@ internal fun lnCore(v: LongArray, s: LongArray) {
         f3Sub(p, FIXED_INV[n], tmp)
     }
     val l = LongArray(3)
-    f3Multiply(l, z, z)
+    f3Square(l, z)
     f3Multiply(l, l, p)
     f3Sub(l, z, l)
     addFraction(s, l)

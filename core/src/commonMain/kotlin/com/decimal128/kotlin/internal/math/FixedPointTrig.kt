@@ -473,7 +473,7 @@ internal fun fixedPointTrigNearZero(
     // can be 130, as for the hyperbolic functions near 0. It must be that wide for a short x,
     // whose first terms can be exact in 34 digits: cos 1E-15 = 1 - 5E-31 + 4.2E-62.
     val x = W4.pow10(W4.of128(cLo, cHi), q)
-    val x2 = W4.mul(x, x)
+    val x2 = W4.sqr(x)
     val v = when (fn) {
         WIDE_SIN -> W4.mul(x, sinOverT(x2))
         WIDE_COS -> cosSeries(x2)
@@ -729,7 +729,7 @@ internal fun fixedPointArcNearZero(
     // below t^28 < 2^-279 of it; each 4-word step is within 2^-252, so R is above 244 and the window
     // 130.
     val t = W4.div(W4.pow10(W4.of128(ycLo, ycHi), q), W4.of128(xcLo, xcHi))
-    val t2 = W4.mul(t, t)
+    val t2 = W4.sqr(t)
     val one = W4.of(1)
     var s: WideFloat
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))

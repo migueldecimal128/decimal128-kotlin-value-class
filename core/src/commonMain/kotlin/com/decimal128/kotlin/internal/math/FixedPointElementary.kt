@@ -15,7 +15,7 @@ import com.decimal128.kotlin.internal.primitive.RESIDUE_GT_HALF
 import com.decimal128.kotlin.internal.primitive.U128
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
-import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 
@@ -207,8 +207,8 @@ private fun wholeNumber(cLo: Long, cHi: Long, q: Int): Long {
     while (k > 0) { // c / 10^-q, 19 digits at a time, while nothing is left over
         val step = if (k < 19) k else 19
         val d = fixedPowerOfTenLow(step)
-        val qHi = udiv_64_64x64(hi, d)
-        val qLo = divide128By64(hi - qHi * d, lo, d)
+        val qHi = udiv128Pow10(0L, hi, step)
+        val qLo = udiv128Pow10(hi - qHi * d, lo, step)
         if (lo - qLo * d != 0L) {
             return NOT_A_WHOLE_NUMBER
         }

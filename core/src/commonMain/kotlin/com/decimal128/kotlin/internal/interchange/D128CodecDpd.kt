@@ -26,10 +26,9 @@ import com.decimal128.kotlin.internal.primitive.add_128_128x128
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
 import com.decimal128.kotlin.internal.primitive.isZero_bool_128
 import com.decimal128.kotlin.internal.primitive.mul_128_64x64
-import com.decimal128.kotlin.internal.primitive.divRem_q128r64_128x64
 import com.decimal128.kotlin.internal.primitive.verify
-import com.decimal128.kotlin.internal.primitive.Quot128Rem64
 import com.decimal128.kotlin.internal.primitive.U128
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 
 /*
 DPD (Densely Packed Decimal) encode/decode for decimal128, plus a decimal64-DPD
@@ -181,10 +180,10 @@ internal fun dpd128Encode(d: Decimal128): U128 {
 
     if (dlen > 18) {
         // Peel off the low 18 digits into binLo.
-        val qr = divRem_q128r64_128x64(coeff.dw0, coeff.dw1, TEN_POW_18_U64)
-        binLo = qr.remDw0
-        verify("") { qr.quotDw1 == 0L }
-        var binHi = qr.quotDw0
+        // The coefficient is below 10^34, so its high word is below 10^18 and the quotient
+        // fits one word.
+        var binHi = udiv128Pow10(coeff.dw1, coeff.dw0, 18)
+        binLo = coeff.dw0 - binHi * TEN_POW_18_U64
         // qHi holds the upper (dlen - 18) digits, at most 16. If the upper chunk
         // has >= 16 digits (binHi >= 10^15), peel the top digit out into
         // mostSigBcd4.

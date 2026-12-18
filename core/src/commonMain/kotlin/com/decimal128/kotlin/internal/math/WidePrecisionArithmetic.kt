@@ -3,6 +3,7 @@
 package com.decimal128.kotlin.internal.math
 
 import com.decimal128.kotlin.internal.core.bitLen_u64
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import kotlin.math.sqrt
 
@@ -86,6 +87,20 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         for (i in bn + 1 downTo 0) {
             val lo = if (i >= 2) a.w[i - 2] else 0L
             val qi = divide128By64(r, lo, d)
+            r = lo - qi * d
+            q[i] = qi
+        }
+        return norm(q, bn + 2, a.e, a.neg)
+    }
+
+    /** a / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide (the C's divPow10w). */
+    fun divPow10w(a: WideFloat, k: Int): WideFloat {
+        val q = LongArray(bn + 2)
+        val d = fixedPowerOfTenLow(k)
+        var r = 0L
+        for (i in bn + 1 downTo 0) {
+            val lo = if (i >= 2) a.w[i - 2] else 0L
+            val qi = udiv128Pow10(r, lo, k)
             r = lo - qi * d
             q[i] = qi
         }
@@ -187,8 +202,8 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         var n = if (j < 0) -j else j
         if (n <= 76) {
             while (n > 0) {
-                val t = fixedPowerOfTenLow(if (n < 19) n else 19)
-                a = if (j < 0) divw(a, t) else mulw(a, t)
+                val t = if (n < 19) n else 19
+                a = if (j < 0) divPow10w(a, t) else mulw(a, fixedPowerOfTenLow(t))
                 n -= 19
             }
             return a

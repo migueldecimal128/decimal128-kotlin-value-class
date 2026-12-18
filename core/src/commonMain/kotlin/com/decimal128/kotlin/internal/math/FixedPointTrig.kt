@@ -6,6 +6,7 @@ import com.decimal128.kotlin.Decimal128
 import com.decimal128.kotlin.internal.core.Context
 import com.decimal128.kotlin.internal.core.bitLen_u64
 import com.decimal128.kotlin.internal.core.digitLen_u128
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import kotlin.math.floor
@@ -217,7 +218,7 @@ internal fun fixedPointTrigPi(
         }
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
-        val v = W4.divw(W4.scale(W4.mul(W4.load(WIDE_PI, 2), W4.of128(nLo, nHi)), -a), 100L)
+        val v = W4.divPow10w(W4.scale(W4.mul(W4.load(WIDE_PI, 2), W4.of128(nLo, nHi)), -a), 2)
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull)
     }
     val o = LongArray(7)
@@ -307,18 +308,18 @@ private fun trigPiOfWords(
  * value): k from 1 to 34, c = (cHi:cLo) below 10^34 (the C's fixedFractionOfTen).
  */
 internal fun fixedFractionOfTen(out: LongArray, cLo: Long, cHi: Long, k: Int): Boolean {
-    val t = fixedPowerOfTenLow(if (k < 19) k else 19)
+    val kt = if (k < 19) k else 19
+    val t = fixedPowerOfTenLow(kt)
     val q = LongArray(2)
-    fixedDivide128ByWord(q, cLo, cHi, t)
+    fixedDivide128ByPowerOfTen(q, cLo, cHi, kt)
     val r = cLo - q[0] * t // below t, so its low word is all of it
     if (k <= 19) {
         out[0] = r
         out[1] = 0L
         return (q[0] and 1L) != 0L
     }
-    val u = fixedPowerOfTenLow(k - 19)
-    val q2 = q[0] / u // q is below 10^15
-    val m = q[0] - q2 * u
+    val q2 = udiv128Pow10(0L, q[0], k - 19) // q is below 10^15
+    val m = q[0] - q2 * fixedPowerOfTenLow(k - 19)
     val lo = m * t
     val hi = umulHi_64_64x64(m, t)
     val sum = lo + r

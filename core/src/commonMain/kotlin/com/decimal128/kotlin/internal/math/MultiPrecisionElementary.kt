@@ -14,10 +14,12 @@ import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import com.decimal128.kotlin.internal.primitive.urem_64_64x64
+import com.decimal128.kotlin.internal.primitive.vReciprocal_64_64_mgNewton
 
 // A small multiple-precision binary floating-point arithmetic, and the correctly
 // rounded evaluation built on it: a port of decimal128-c's MultiPrecisionElementary.c,
@@ -709,6 +711,40 @@ private fun divideBySmallWord(hi: Long, lo: Long, d: Long): Long {
     return (qh shl 32) or udiv_64_64x64(t, d)
 }
 
+/**
+ * divideFloatByPowerOfTen (the C's divideFloatByPowerOfTen) is divideFloatByWord(a, n, x,
+ * 10^k), k from 0 to 19, with reciprocal multiplies in place of the divides: the same quotient
+ * words.
+ */
+private fun divideFloatByPowerOfTen(a: WordArena, n: Int, x: MultiWordFloat, k: Int): MultiWordFloat {
+    if (x.wordCount == 0) {
+        return MULTI_WORD_FLOAT_ZERO
+    }
+    val r = arenaTakeWords(a, n)
+    val ra = a.taken
+    val m = arenaCurrentMark(a)
+    val kw = maxOf(n - x.wordCount, 0) + 1
+    val lq = x.wordCount + kw
+    val q = arenaTakeWords(a, lq)
+    val qa = a.taken
+    val w = pow10_64(k)
+    var rem = 0L
+    for (i in x.wordCount - 1 downTo 0) {
+        val xi = x.word(i)
+        val qi = udiv128Pow10(rem, xi, k)
+        rem = remainderOfDivision(xi, qi, w)
+        qa[q + i + kw] = qi
+    }
+    for (i in kw - 1 downTo 0) {
+        val qi = udiv128Pow10(rem, 0L, k)
+        rem = remainderOfDivision(0L, qi, w)
+        qa[q + i] = qi
+    }
+    val z = normalizeIntoWords(ra, r, n, qa, q, lq, x.binaryExponent - 64 * kw, x.negative)
+    arenaReleaseToMark(a, m)
+    return z
+}
+
 /** divideFloatByWord is Go's mpDivWord. */
 private fun divideFloatByWord(a: WordArena, n: Int, x: MultiWordFloat, w: Long): MultiWordFloat {
     if (x.wordCount == 0) {
@@ -888,8 +924,9 @@ private fun subtractFloats(a: WordArena, n: Int, x: MultiWordFloat, y: MultiWord
 }
 
 /** wordReciprocal (Go's reciprocal) returns floor((2^128-1)/d) - 2^64 for d with its top bit set. */
+// As in C: by Moller and Granlund's table seed and Newton steps, without the 128/64 divide.
 private fun wordReciprocal(d: Long): Long {
-    return divide128By64(d.inv(), -1L, d)
+    return vReciprocal_64_64_mgNewton(d)
 }
 
 /**
@@ -1452,7 +1489,7 @@ private fun powerOfTenFloat(a: WordArena, n: Int, e: Int): MultiWordFloat {
     val m0 = arenaCurrentMark(a)
     if (u < 20) {
         if (e < 0) {
-            return arenaReleaseKeeping(a, m0, divideFloatByWord(a, n, floatFromWord(a, n, 1L), pow10_64(u.toInt())))
+            return arenaReleaseKeeping(a, m0, divideFloatByPowerOfTen(a, n, floatFromWord(a, n, 1L), u.toInt()))
         }
         return floatFromWord(a, n, pow10_64(u.toInt()))
     }
@@ -1539,7 +1576,7 @@ private fun floatFromDecimal(a: WordArena, n: Int, neg: Boolean, c: UnsignedInt1
     if (e > 0 && e < 20) {
         v = multiplyFloatByWord(a, n, v, pow10_64(e))
     } else if (e < 0 && -e < 20) {
-        v = divideFloatByWord(a, n, v, pow10_64(-e))
+        v = divideFloatByPowerOfTen(a, n, v, -e)
     } else if (e > 0 && e <= MAX_EXACT_POWER_OF_TEN) {
         v = multiplyFloats(a, n, v, exactPowerOfTenFloat(a, e, a.powerWords))
     } else if (e < 0 && -e <= MAX_EXACT_POWER_OF_TEN) {
@@ -2431,7 +2468,8 @@ private fun divideUnsigned128ByPowerOfTen(aIn: UnsignedInt128, kIn: Int): Quotie
     while (k > 0) {
         val j = minOf(k, 19)
         val d = pow10_64(j)
-        val q = divideUnsigned128ByWord(a, d)
+        val qHi = udiv128Pow10(0L, a.hi, j)
+        val q = makeUnsigned128(qHi, udiv128Pow10(a.hi - qHi * d, a.lo, j))
         exact = exact && remainderOfDivision(a.lo, q.lo, d) == 0L
         a = q
         k -= j

@@ -9,6 +9,7 @@ import com.decimal128.kotlin.internal.core.finalize_128_ctxnull
 import com.decimal128.kotlin.internal.primitive.RESIDUE_GT_HALF
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import com.decimal128.kotlin.internal.primitive.verify
@@ -250,10 +251,11 @@ private class WidePrecisionKernel(val bn: Int) {
         val n = bn + 7 + (if (q > 0) q * 10 / 192 + 1 else 0) // log2(10) / 64 is below 10 / 192
         wordsMultiply(w, 0, WIDE_INV_PI.copyOfRange(WIDE_INV_PI_WORDS - n, WIDE_INV_PI_WORDS), n, cw, 2)
         while (q < 0) {
-            val t = fixedPowerOfTenLow(if (q > -19) -q else 19)
+            val k = if (q > -19) -q else 19
+            val t = fixedPowerOfTenLow(k)
             var r = 0L
             for (i in n + 1 downTo 0) {
-                val qi = divide128By64(r, w[i], t)
+                val qi = udiv128Pow10(r, w[i], k)
                 r = w[i] - qi * t
                 w[i] = qi
             }

@@ -4,7 +4,7 @@ package com.decimal128.kotlin.internal.math
 
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
-import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 
@@ -14,7 +14,7 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // FixedPointExpLog.h, copied there from decimal128-c-libbid 7180e91 (src/bid_fixed.h and
 // src/bid_explog.h); only expFixed differs from libbid: it returns the digits, the
 // exponent and whether the fraction is above a half, which the caller rounds, instead of a
-// BID value. fixedDivide128ByWord and fixedUnitOverTen (the C's u128_div64 and
+// BID value. fixedDivide128ByPowerOfTen and fixedUnitOverTen (the C's u128_divPow10 and
 // fixed_unitOverTen) are decimal128-c's.
 //
 // In Kotlin: a three-word fraction (the C's F3) is a LongArray(3); the functions that
@@ -318,10 +318,13 @@ internal fun toFixed(o: LongArray, cLo: Long, cHi: Long, q: Int) {
     }
 }
 
-/** floor((aHi:aLo) / d), d nonzero, into out {low, high} (the C's u128_div64). */
-internal fun fixedDivide128ByWord(out: LongArray, aLo: Long, aHi: Long, d: Long) {
-    val hi = udiv_64_64x64(aHi, d)
-    out[0] = divide128By64(aHi - hi * d, aLo, d)
+/**
+ * floor((aHi:aLo) / 10^k), k from 0 to 19, into out {low, high}: reciprocal multiplies, no
+ * divide (the C's u128_divPow10). The remainder is aLo - out[0] * 10^k.
+ */
+internal fun fixedDivide128ByPowerOfTen(out: LongArray, aLo: Long, aHi: Long, k: Int) {
+    val hi = udiv128Pow10(0L, aHi, k)
+    out[0] = udiv128Pow10(aHi - hi * fixedPowerOfTenLow(k), aLo, k)
     out[1] = hi
 }
 
@@ -334,10 +337,10 @@ internal fun fixedUnitOverTen(out: LongArray, m: Int) {
     out[1] = -1L
     var k = m
     if (k > 19) {
-        fixedDivide128ByWord(out, out[0], out[1], fixedPowerOfTenLow(19))
+        fixedDivide128ByPowerOfTen(out, out[0], out[1], 19)
         k -= 19
     }
-    fixedDivide128ByWord(out, out[0], out[1], fixedPowerOfTenLow(k))
+    fixedDivide128ByPowerOfTen(out, out[0], out[1], k)
 }
 
 // MARK: - exp

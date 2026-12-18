@@ -6,13 +6,10 @@ import com.decimal128.kotlin.Decimal128
 
 import com.decimal128.kotlin.internal.core.InvalidCause.SQUARE_ROOT_OF_NEG_FINITE_NON_ZERO
 import com.decimal128.kotlin.internal.core.InvalidCause.SQUARE_ROOT_OF_NEG_INFINITY
-import com.decimal128.kotlin.internal.primitive.u256DivRem128
 import com.decimal128.kotlin.internal.primitive.RESIDUE_EXACT
-import com.decimal128.kotlin.internal.primitive.isZero_bool_128
 import com.decimal128.kotlin.internal.primitive.verify
-import com.decimal128.kotlin.internal.primitive.Quot256Rem128
-import com.decimal128.kotlin.internal.primitive.U128
 import com.decimal128.kotlin.internal.primitive.U256
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 
 // IEEE 754-2019 Section 5.4.1 squareRoot. The dispatch handles the special classes;
 // the finite non-zero magnitude is computed by sqrtMagnitudeFnz_ctxnull as an exact
@@ -87,6 +84,8 @@ private fun sqrtMagnitudeFnz_ctxnull(x: Decimal128, rounding: Int, ctxnull: Cont
 // True iff `s` is divisible by 10^4. Since `s` is always exactly 38 digits,
 // this holds exactly when its root reduces to <=34 significant digits.
 private fun isMultipleOfPow10_4(s: U256): Boolean {
-    val qr = u256DivRem128(s, U128(10000, 0))
-    return isZero_bool_128(qr.remDw0, qr.remDw1)
+    var rem = s.dw3 - udiv128Pow10(0L, s.dw3, 4) * 10000L
+    rem = s.dw2 - udiv128Pow10(rem, s.dw2, 4) * 10000L
+    rem = s.dw1 - udiv128Pow10(rem, s.dw1, 4) * 10000L
+    return s.dw0 - udiv128Pow10(rem, s.dw0, 4) * 10000L == 0L
 }

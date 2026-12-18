@@ -33,13 +33,12 @@ import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.fromLoHi_128_64x64
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
-import com.decimal128.kotlin.internal.primitive.udiv_64_64x64
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
 import com.decimal128.kotlin.internal.primitive.unsignedLT
-import com.decimal128.kotlin.internal.primitive.urem_64_64x64
 import com.decimal128.kotlin.internal.core.ROUND_05_UP
 import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 
 // MARK: small n: the exact power, rounded once
 
@@ -176,8 +175,8 @@ private fun pownByExactPower(x: Decimal128, n: Int, rounding: Int, ctxnull: Cont
     // Without trailing zeros, the power has none either, so a power longer than the
     // kept digits is never exact.
     while (true) {
-        val high = udiv_64_64x64(coefficient[1], 10L)
-        val low = divide128By64(urem_64_64x64(coefficient[1], 10L), coefficient[0], 10L)
+        val high = udiv128Pow10(0L, coefficient[1], 1)
+        val low = udiv128Pow10(coefficient[1] - high * 10L, coefficient[0], 1)
         if (coefficient[0] - low * 10 != 0L) {
             break
         }

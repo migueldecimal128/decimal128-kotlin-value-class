@@ -26,6 +26,7 @@ import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 import com.decimal128.kotlin.internal.primitive.RESIDUE_EXACT
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.U128
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import kotlin.math.sqrt
 
@@ -283,7 +284,7 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
         var zHi = r[1]
         val q10 = LongArray(2)
         while (e < low) {
-            fixedDivide128ByWord(q10, zLo, zHi, 10L)
+            fixedDivide128ByPowerOfTen(q10, zLo, zHi, 1)
             if (zLo - q10[0] * 10L != 0L) {
                 break
             }
@@ -299,7 +300,7 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
         val t = p10lo(step)
         var rem = 0L
         for (i in 2 downTo 0) {
-            val qi = divide128By64(rem, r[i], t)
+            val qi = udiv128Pow10(rem, r[i], step)
             rem = r[i] - qi * t
             r[i] = qi
         }

@@ -32,6 +32,7 @@ import com.decimal128.kotlin.internal.primitive.RESIDUE_GT_HALF
 import com.decimal128.kotlin.internal.primitive.RESIDUE_HALF
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.U256
+import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import com.decimal128.kotlin.internal.primitive.verify
 
@@ -99,7 +100,7 @@ private fun rSqrtMultipleOfPow10(w: LongArray, n: Int, k: Int): Boolean {
     val d = p10lo(k)
     var rem = 0L
     for (i in n - 1 downTo 0) {
-        val q = divide128By64(rem, w[i], d)
+        val q = udiv128Pow10(rem, w[i], k)
         rem = w[i] - q * d
     }
     return rem == 0L

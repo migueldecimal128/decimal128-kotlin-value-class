@@ -161,11 +161,17 @@ private fun comparePartialSignaling754Slow(x: Decimal128, y: Decimal128): Int {
     return comparePartialSignaling754(x, y)
 }
 
-// The quiet core for the entries without a context: inline, only the same sign and
-// exponent with one-word coefficients; the rest out of line.
+// The quiet core for the entries without a context: inline, the same sign and
+// exponent with one-word coefficients, then any other pair of one-word coefficients
+// (compareOneWord); every other pair goes to comparePartialQuiet754Slow. Taking the
+// second one-word case inline keeps a call off it (in decimal128-c it cost POWER9
+// taxi_trips and tax_preparation time).
 private fun comparePartialQuiet754WithWordPath(x: Decimal128, y: Decimal128): Int {
     if (sameHighWordOneWord(x, y)) {
         return fromSignum(compareSameHighWord(x, y))
+    }
+    if (bothOneWord(x, y)) {
+        return fromSignum(compareOneWord(x, y))
     }
     return comparePartialQuiet754Slow(x, y)
 }
@@ -174,6 +180,9 @@ private fun comparePartialQuiet754WithWordPath(x: Decimal128, y: Decimal128): In
 private fun comparePartialSignaling754WithWordPath(x: Decimal128, y: Decimal128): Int {
     if (sameHighWordOneWord(x, y)) {
         return fromSignum(compareSameHighWord(x, y))
+    }
+    if (bothOneWord(x, y)) {
+        return fromSignum(compareOneWord(x, y))
     }
     return comparePartialSignaling754Slow(x, y)
 }

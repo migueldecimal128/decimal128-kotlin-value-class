@@ -115,49 +115,16 @@ private fun sameHighWordOneWord(x: Decimal128, y: Decimal128): Boolean {
     return ((xh xor y.ubdHi64) or (xh shl 15)) == 0L
 }
 
-// For one-word x and y, the order when a zero or the signs decide it: a zero against
-// a zero is equal, a zero against a nonzero or a negative against a positive goes by
-// the signs. NOT_DECIDED_BY_SIGN when both are nonzero with one sign.
-private const val NOT_DECIDED_BY_SIGN = 2
-
-private fun compareOneWordBySign(x: Decimal128, y: Decimal128): Int {
-    val xCoefficient = x.ubdLo64
-    val yCoefficient = y.ubdLo64
-    val xNegative = ((x.ubdHi64 ushr 49) and 1L).toInt()
-    val yNegative = ((y.ubdHi64 ushr 49) and 1L).toInt()
-    if (xCoefficient != 0L && yCoefficient != 0L && xNegative == yNegative) {
-        return NOT_DECIDED_BY_SIGN
-    }
-    // x's signed sense: -1, 0 or 1; the same for y; their difference's sign orders them.
-    val xSense = if (xCoefficient == 0L) 0 else 1 - 2 * xNegative
-    val ySense = if (yCoefficient == 0L) 0 else 1 - 2 * yNegative
-    return (if (xSense > ySense) 1 else 0) - (if (xSense < ySense) 1 else 0)
-}
-
-// The quiet compare past the inline test: one-word operands by the branch-free path,
-// everything else by the general core. Out of line, like d128_add_slow_tte (Kotlin
-// has no attribute for that; the JIT and the native compiler decide).
+// The quiet compare past the inline tests: the pairs that are not both one-word, by the
+// general core. Out of line, like d128_add_slow_tte (Kotlin has no attribute for that;
+// the JIT and the native compiler decide).
 private fun comparePartialQuiet754Slow(x: Decimal128, y: Decimal128): Int {
-    if (bothOneWord(x, y)) {
-        val order = compareOneWordBySign(x, y)
-        if (order != NOT_DECIDED_BY_SIGN) {
-            return fromSignum(order)
-        }
-        return fromSignum(compareOneWord(x, y))
-    }
     return comparePartialQuiet754(x, y)
 }
 
-// The signaling compare past the inline test (a finite one-word pair signals
-// nothing).
+// The signaling compare past the inline tests: the pairs that are not both one-word, by
+// the general core.
 private fun comparePartialSignaling754Slow(x: Decimal128, y: Decimal128): Int {
-    if (bothOneWord(x, y)) {
-        val order = compareOneWordBySign(x, y)
-        if (order != NOT_DECIDED_BY_SIGN) {
-            return fromSignum(order)
-        }
-        return fromSignum(compareOneWord(x, y))
-    }
     return comparePartialSignaling754(x, y)
 }
 

@@ -132,6 +132,11 @@ class Decimal128WrapperTests {
         assertEquals("1500", v.string(DecimalStyle.AUTOMATIC))
         assertEquals("1.500E+3", v.string(DecimalStyle.EXPONENTIAL))
         assertEquals("1500E+0", v.string(DecimalStyle.COEFFICIENT_EXPONENT))
+        assertEquals("+1500E+0", v.string(DecimalStyle.INTEL_LIBBID))
+        assertEquals("-50E-3", d("-0.050").string(DecimalStyle.INTEL_LIBBID))
+        assertEquals("-Inf", d("-Infinity").string(DecimalStyle.INTEL_LIBBID))
+        assertEquals("+NaN", d("NaN12").string(DecimalStyle.INTEL_LIBBID)) // no payload
+        assertEquals("-SNaN", d("-sNaN").string(DecimalStyle.INTEL_LIBBID))
         // Engineering keeps a value within plain range as-is.
         assertEquals("1500", v.string(DecimalStyle.ENGINEERING))
 

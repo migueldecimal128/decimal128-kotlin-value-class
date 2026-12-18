@@ -149,6 +149,7 @@ enum class CanonicalOp {
     d128_toEngString,
     d128_toExpString,
     d128_toRawString,
+    d128_toIntelLibbidString,
 
     // sameQuantum → Bool
     d128_sameQuantum,

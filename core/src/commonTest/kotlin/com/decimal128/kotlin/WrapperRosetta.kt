@@ -449,11 +449,13 @@ object WrapperRosetta {
         // Formatting. The operand decode (parseOrNaN) already rounds an over-precision
         // literal and raises its flags into `ctx`, so these check flags too.
         if (op == CanonicalOp.d128_toString || op == CanonicalOp.d128_toEngString
-            || op == CanonicalOp.d128_toExpString || op == CanonicalOp.d128_toRawString) {
+            || op == CanonicalOp.d128_toExpString || op == CanonicalOp.d128_toRawString
+            || op == CanonicalOp.d128_toIntelLibbidString) {
             val style = when (op) {
                 CanonicalOp.d128_toEngString -> DecimalStyle.ENGINEERING
                 CanonicalOp.d128_toExpString -> DecimalStyle.EXPONENTIAL
                 CanonicalOp.d128_toRawString -> DecimalStyle.COEFFICIENT_EXPONENT
+                CanonicalOp.d128_toIntelLibbidString -> DecimalStyle.INTEL_LIBBID
                 else -> DecimalStyle.AUTOMATIC
             }
             return un(tc, ctx, true, style) { it }
@@ -475,7 +477,8 @@ object WrapperRosetta {
 
     private fun isFormatOp(op: CanonicalOp): Boolean =
         op == CanonicalOp.d128_toString || op == CanonicalOp.d128_toEngString ||
-            op == CanonicalOp.d128_toExpString || op == CanonicalOp.d128_toRawString
+            op == CanonicalOp.d128_toExpString || op == CanonicalOp.d128_toRawString ||
+            op == CanonicalOp.d128_toIntelLibbidString
 
     /// The case's operands decoded as the dispatch decodes Intel operands
     /// (context-free), for the Intel expectation-normalize.

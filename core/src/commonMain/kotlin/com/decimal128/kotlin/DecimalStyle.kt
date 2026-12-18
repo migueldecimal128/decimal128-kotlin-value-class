@@ -6,6 +6,7 @@ import com.decimal128.kotlin.internal.print.FORMAT_ENGINEERING
 import com.decimal128.kotlin.internal.print.FORMAT_EXPONENTIAL
 import com.decimal128.kotlin.internal.print.FORMAT_COEFFICIENT_QEXP
 import com.decimal128.kotlin.internal.print.FORMAT_AUTO
+import com.decimal128.kotlin.internal.print.FORMAT_INTEL_LIBBID
 import com.decimal128.kotlin.internal.print.d128_format
 import com.decimal128.kotlin.internal.core.*
 
@@ -16,7 +17,7 @@ import com.decimal128.kotlin.internal.core.*
  * the concept is named `FormatStyle`); the raw values mirror the core ordering.
  */
 enum class DecimalStyle(
-    /** The core `FORMAT_*` code this style maps to (0-3). */
+    /** The core `FORMAT_*` code this style maps to (0-4). */
     val code: Int,
 ) {
     /**
@@ -33,6 +34,13 @@ enum class DecimalStyle(
 
     /** Raw cohort form, `coefficient * 10^qExp` -- preserves exact internal state. */
     COEFFICIENT_EXPONENT(FORMAT_COEFFICIENT_QEXP),
+
+    /**
+     * The text of Intel libbid's `bid128_to_string`: the raw cohort form with a sign
+     * always (`+123E-2`, `-0E+0`), and `+Inf`, `-Inf`, `+NaN`, `-NaN`, `+SNaN`, `-SNaN`
+     * with no NaN payload.
+     */
+    INTEL_LIBBID(FORMAT_INTEL_LIBBID),
 }
 
 /** Renders this value in the given style. */

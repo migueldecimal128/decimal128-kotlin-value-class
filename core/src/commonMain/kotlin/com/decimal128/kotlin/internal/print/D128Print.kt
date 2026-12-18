@@ -32,12 +32,14 @@ import kotlin.math.abs
 // are the canonical package-boundary values, consistent with the Int-only Core
 // boundary: FORMAT_AUTO, the GDAS to-scientific form (plain when the exponent is <= 0
 // and the adjusted exponent is >= -6, scientific otherwise); FORMAT_EXPONENTIAL;
-// FORMAT_ENGINEERING; and FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp.
+// FORMAT_ENGINEERING; FORMAT_COEFFICIENT_QEXP, the raw coefficient and qExp; and
+// FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string.
 
 internal const val FORMAT_AUTO = 0
 internal const val FORMAT_EXPONENTIAL = 1
 internal const val FORMAT_ENGINEERING = 2
 internal const val FORMAT_COEFFICIENT_QEXP = 3
+internal const val FORMAT_INTEL_LIBBID = 4 // bid128_to_string's text: +123E-2, +Inf, +NaN, +SNaN
 
 // Renders `x` as text in `formatStyle`, one of the `FORMAT_*` styles.
 internal fun d128_format(x: Decimal128, formatStyle: Int): String {
@@ -51,12 +53,20 @@ private fun d128ToString(x: Decimal128, formatStyle: Int): String {
     if (d128_isFIN(x)) {
         return toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii)
     }
+    if (formatStyle == FORMAT_INTEL_LIBBID) {
+        return toIntelLibbidNonFinite(x)
+    }
     return toNonFiniteString(x, ascii)
 }
 
 // Canonical GDAS specials. Layout: [Inf+, Inf-, NaN+, NaN-, sNaN+, sNaN-]
 private val SPECIAL_VALUE_STRINGS = arrayOf(
     "Infinity", "-Infinity", "NaN", "-NaN", "sNaN", "-sNaN"
+)
+
+// FORMAT_INTEL_LIBBID's non-finite values: a sign always, and no payload.
+private val INTEL_LIBBID_SPECIAL_STRINGS = arrayOf(
+    "+Inf", "-Inf", "+NaN", "-NaN", "+SNaN", "-SNaN"
 )
 
 private fun toNonFiniteString(x: Decimal128, ascii: AsciiBuffer): String {
@@ -101,6 +111,9 @@ internal fun toFiniteString(sign: Boolean, qExp: Int, u128: U128, formatStyle: I
     val eExp = qExp + (if (digitLen == 0) 0 else digitLen - 1)
     if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
         return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii)
+    }
+    if (formatStyle == FORMAT_INTEL_LIBBID) {
+        return toIntelLibbidString(sign, qExp, u128, digitLen, ascii)
     }
     if (formatStyle != FORMAT_EXPONENTIAL) {
         if (qExp == 0) {
@@ -303,4 +316,19 @@ private fun toCoefficientQExpString(sign: Boolean, qExp: Int, u128: U128, digitL
     i += expDigitLen
     verify("") { i == totalLen }
     return ascii.str(totalLen)
+}
+
+// FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string: the coefficient and
+// qExp form with a sign always, + or -.
+private fun toIntelLibbidString(sign: Boolean, qExp: Int, u128: U128, digitLen: Int, ascii: AsciiBuffer): String {
+    val signText = if (sign) "-" else "+"
+    return signText + toCoefficientQExpString(false, qExp, u128, digitLen, ascii)
+}
+
+// FORMAT_INTEL_LIBBID's infinities and NaNs: +Inf, -Inf, +NaN, -NaN, +SNaN, -SNaN. A NaN's
+// payload is not shown, as bid128_to_string does not show it.
+private fun toIntelLibbidNonFinite(x: Decimal128): String {
+    val signBit = d128_signBit(x)
+    val index = if (d128_isINF(x)) 0 else (if (d128_isNotSNAN(x)) 2 else 4)
+    return INTEL_LIBBID_SPECIAL_STRINGS[index + signBit]
 }

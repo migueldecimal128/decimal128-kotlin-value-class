@@ -23,6 +23,7 @@ import com.decimal128.kotlin.internal.math.d128_rootn_ctx
 import com.decimal128.kotlin.internal.print.d128_format
 import com.decimal128.kotlin.internal.print.FORMAT_AUTO
 import com.decimal128.kotlin.internal.print.FORMAT_COEFFICIENT_QEXP
+import com.decimal128.kotlin.internal.print.FORMAT_INTEL_LIBBID
 import com.decimal128.kotlin.internal.print.FORMAT_ENGINEERING
 import com.decimal128.kotlin.internal.print.FORMAT_EXPONENTIAL
 import com.decimal128.kotlin.internal.math.d128_exp10_ctx
@@ -432,6 +433,7 @@ object RosettaDispatch {
             CanonicalOp.d128_toEngString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_ENGINEERING))
             CanonicalOp.d128_toExpString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_EXPONENTIAL))
             CanonicalOp.d128_toRawString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_COEFFICIENT_QEXP))
+            CanonicalOp.d128_toIntelLibbidString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_INTEL_LIBBID))
 
             // sameQuantum → Bool
             CanonicalOp.d128_sameQuantum -> boolResult(tc, d128_isSameQuantum(op(tc, ctx, 0), op(tc, ctx, 1)))

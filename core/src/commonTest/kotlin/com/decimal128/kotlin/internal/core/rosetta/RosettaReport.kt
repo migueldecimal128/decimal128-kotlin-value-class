@@ -35,10 +35,24 @@ class RosettaReport(private val runner: String, private val source: String) {
 
     private fun counts(c: Int, p: Int, s: Int, f: Int) = "cases=$c passed=$p skipped=$s failed=$f"
 
+    // Print one report line. With ROSETTA_REPORT_DIR set (CI), the line is
+    // appended to <dir>/<port>-<runner>-<source>.txt instead of going to stdout:
+    // opened, written whole and closed, so that runners in parallel never split
+    // a line. The CI step prints the totals and problems from those files.
+    private fun emit(line: String) {
+        val dir = rosettaReportDir()
+        if (dir != null && dir.isNotEmpty()) {
+            val path = "$dir/${RosettaShared.PORT}-$runner-$source.txt"
+            if (rosettaAppendToFile(path, line + "\n")) return
+            rosettaPrintError("rosetta: cannot append to $path")
+        }
+        println(line)
+    }
+
     // Record and print one file's outcome, and check it against expected.tsv.
     fun file(file: String, p: Int, s: Int, f: Int, reasons: Map<String, Int>) {
         val c = p + s + f
-        println("$prefix $file ${counts(c, p, s, f)}")
+        emit("$prefix $file ${counts(c, p, s, f)}")
         cases += c
         passed += p
         skipped += s
@@ -56,9 +70,9 @@ class RosettaReport(private val runner: String, private val source: String) {
     // Print the source total and its skip reasons; every expected row of this
     // runner and source must have been reported.
     fun finish() {
-        println("$prefix TOTAL ${counts(cases, passed, skipped, failed)}")
+        emit("$prefix TOTAL ${counts(cases, passed, skipped, failed)}")
         for (tag in skipReasons.keys.sorted()) {
-            println("ROSETTA-SKIP ${RosettaShared.PORT} $runner $source ${skipReasons[tag]} $tag")
+            emit("ROSETTA-SKIP ${RosettaShared.PORT} $runner $source ${skipReasons[tag]} $tag")
         }
         checkRows(reported)
     }
@@ -85,14 +99,14 @@ class RosettaReport(private val runner: String, private val source: String) {
 
     // The selection verdict: the selected files are exactly expected.tsv's rows.
     fun assertSelection() {
-        for (m in mismatches) println("ROSETTA-MISMATCH ${RosettaShared.PORT} $runner $source $m")
+        for (m in mismatches) emit("ROSETTA-MISMATCH ${RosettaShared.PORT} $runner $source $m")
         assertTrue(mismatches.isEmpty(),
             "$runner $source: the selected files differ from expected.tsv (see ROSETTA-MISMATCH)")
     }
 
     // The test-side verdict: cases ran, no failures, no count mismatches.
     fun assertClean() {
-        for (m in mismatches) println("ROSETTA-MISMATCH ${RosettaShared.PORT} $runner $source $m")
+        for (m in mismatches) emit("ROSETTA-MISMATCH ${RosettaShared.PORT} $runner $source $m")
         assertTrue(cases > 0, "$runner $source: no Rosetta cases ran")
         assertEquals(0, failed, "$runner $source: $failed Rosetta cases failed")
         assertTrue(mismatches.isEmpty(),

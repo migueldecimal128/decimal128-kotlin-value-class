@@ -44,5 +44,31 @@ jobs:
           rm valhalla.tar.gz
           "$RUNNER_TEMP/jdk-valhalla/bin/java" -version
           echo "VALHALLA_HOME=$RUNNER_TEMP/jdk-valhalla" >> "$GITHUB_ENV"
-      - name: JVM + linuxX64 tests (incl. Rosetta + WrapperRosetta)
-        run: ./gradlew jvmTest linuxX64Test --console=plain -Porg.gradle.java.installations.paths="$VALHALLA_HOME"
+      # One step per platform, so that each writes its own report directory.
+      - name: JVM tests (incl. Rosetta + WrapperRosetta)
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/jvm
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          ./gradlew jvmTest --console=plain -Porg.gradle.java.installations.paths="$VALHALLA_HOME"
+      - name: linuxX64 tests (incl. Rosetta + WrapperRosetta)
+        if: success() || failure()
+        env:
+          ROSETTA_REPORT_DIR: ${{ github.workspace }}/rosetta-report/linux-x64
+        shell: bash
+        run: |
+          mkdir -p "$ROSETTA_REPORT_DIR"
+          ./gradlew linuxX64Test --console=plain -Porg.gradle.java.installations.paths="$VALHALLA_HOME"
+
+      - name: Rosetta totals
+        if: always()
+        shell: bash
+        run: bash .github/rosetta-totals.sh
+      - name: Upload Rosetta reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rosetta-report-jvm-linux
+          path: rosetta-report/
+          if-no-files-found: ignore

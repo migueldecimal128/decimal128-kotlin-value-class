@@ -2,7 +2,7 @@
 
 package com.decimal128.kotlin
 
-import com.decimal128.kotlin.internal.core.d128_isNAN
+import com.decimal128.kotlin.internal.core.d128_isNaN
 import com.decimal128.kotlin.internal.finance.d128_amortizationSchedule_tte
 import com.decimal128.kotlin.internal.finance.d128_cagr_tte
 import com.decimal128.kotlin.internal.finance.d128_compoundInterest_tte
@@ -101,7 +101,7 @@ object Finance {
         maxIter: Int = 200,
     ): Decimal128? {
         val result: Decimal128 = d128_irr_tte(cashFlows, guess, tolerance, maxIter)
-        return if (d128_isNAN(result)) null else result
+        return if (d128_isNaN(result)) null else result
     }
 
     /**

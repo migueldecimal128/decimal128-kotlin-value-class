@@ -64,8 +64,8 @@ internal fun d128_nextDown_ctxnull(x: Decimal128, ctxnull: Context?): Decimal128
 
 internal fun nextUpOrDown_ctxnull(x: Decimal128, isUp: Boolean, ctxnull: Context?): Decimal128 {
     val signX = d128_signFlag(x)
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             // nextUp(+/-0) -> +minFinite; nextDown(+/-0) -> -minFinite.
             return minFiniteMagnitude(!isUp)
         }
@@ -76,14 +76,14 @@ internal fun nextUpOrDown_ctxnull(x: Decimal128, isUp: Boolean, ctxnull: Context
             return nextFnzAwayFromZero(x)
         }
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         if (signX == isUp) {
             return maxFiniteMagnitude(signX)
         }
         return x
     }
-    verify("") { d128_isNAN(x) }
-    if (d128_isQNAN(x)) {
+    verify("") { d128_isNaN(x) }
+    if (d128_isQuietNaN(x)) {
         return x
     }
     if (ctxnull != null) {
@@ -94,7 +94,7 @@ internal fun nextUpOrDown_ctxnull(x: Decimal128, isUp: Boolean, ctxnull: Context
 
 // Walk one ulp away from zero (increase magnitude).
 internal fun nextFnzAwayFromZero(x: Decimal128): Decimal128 {
-    verify("") { d128_isFNZ(x) }
+    verify("") { d128_isFiniteNonzero(x) }
     val signX = d128_signFlag(x)
     var qExp = d128_qExp(x)
     var coeff = d128_u128(x)
@@ -120,7 +120,7 @@ internal fun nextFnzAwayFromZero(x: Decimal128): Decimal128 {
 
 // Walk one ulp toward zero (decrease magnitude).
 internal fun nextFnzTowardZero(x: Decimal128): Decimal128 {
-    verify("") { d128_isFNZ(x) }
+    verify("") { d128_isFiniteNonzero(x) }
     val signX = d128_signFlag(x)
     var qExp = d128_qExp(x)
     var coeff = d128_u128(x)

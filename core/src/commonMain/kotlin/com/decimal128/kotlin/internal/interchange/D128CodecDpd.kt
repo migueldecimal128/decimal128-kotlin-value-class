@@ -5,10 +5,10 @@ package com.decimal128.kotlin.internal.interchange
 import com.decimal128.kotlin.Decimal128
 
 import com.decimal128.kotlin.internal.core.d128_infinity
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isSNAN
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isSignaling
 import com.decimal128.kotlin.internal.core.d128_nan_64x64
 import com.decimal128.kotlin.internal.core.d128_nanPayload
 import com.decimal128.kotlin.internal.core.d128_qExp
@@ -161,12 +161,12 @@ internal fun dpd128Encode(d: Decimal128): U128 {
     // Pick the source coefficient based on classification (finite/NaN/Inf);
     // after this dispatch, a single finite-style declet split handles all.
     val coeff: U128
-    if (d128_isFIN(d)) {
+    if (d128_isFinite(d)) {
         coeff = d128_u128(d)
-    } else if (d128_isNAN(d)) {
+    } else if (d128_isNaN(d)) {
         coeff = d128_nanPayload(d)
     } else {
-        verify("") { d128_isINF(d) }
+        verify("") { d128_isInfinite(d) }
         coeff = U128(0, 0)
     }
     verify("") { isLt_pow10_34_bool_128(coeff.dw0, coeff.dw1) }
@@ -222,7 +222,7 @@ private fun encodeSignAndGCombinationFieldDpd128(d: Decimal128, mostSigBcd4: Int
     val sBit = d128_signBit(d)
     val gField: Int
 
-    if (d128_isFIN(d)) {
+    if (d128_isFinite(d)) {
         // Both zero and finite-non-zero take the same encoding path.
         verify("") { mostSigBcd4 >= 0 && mostSigBcd4 <= 9 }
         val biasedQExp = d128_qExp(d) + 6176
@@ -238,13 +238,13 @@ private fun encodeSignAndGCombinationFieldDpd128(d: Decimal128, mostSigBcd4: Int
             gPrefix = 0b11000 or (expMSB shl 1) or (mostSigBcd4 and 0x1)
         }
         gField = (gPrefix shl 12) or expLSB
-    } else if (d128_isINF(d)) {
+    } else if (d128_isInfinite(d)) {
         // G0-G4 = 11110
         gField = 0b11110 shl 12
     } else {
         // NaN
-        verify("") { d128_isNAN(d) }
-        val isSignaling = if (d128_isSNAN(d)) 1 else 0
+        verify("") { d128_isNaN(d) }
+        val isSignaling = if (d128_isSignaling(d)) 1 else 0
         gField = (0b11111 shl 12) or (isSignaling shl 11)
     }
     return (sBit shl 17) or gField

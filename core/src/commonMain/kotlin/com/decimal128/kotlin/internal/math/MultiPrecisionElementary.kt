@@ -4,7 +4,7 @@ package com.decimal128.kotlin.internal.math
 
 import com.decimal128.kotlin.Decimal128
 import com.decimal128.kotlin.internal.core.Context
-import com.decimal128.kotlin.internal.core.d128_isINF
+import com.decimal128.kotlin.internal.core.d128_isInfinite
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
 import com.decimal128.kotlin.internal.core.d128_u128
@@ -2904,7 +2904,7 @@ internal fun multiPrecisionPow128(x: UnpackedDecimal, y: UnpackedDecimal): Unrou
 /** unpackedFromD128 returns the finite or infinite x unpacked. */
 internal fun unpackedFromD128(x: Decimal128): UnpackedDecimal {
     val neg = d128_signFlag(x)
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return UnpackedDecimal(UNPACKED_INFINITY, neg, UNSIGNED_ZERO, 0)
     }
     val c = d128_u128(x)

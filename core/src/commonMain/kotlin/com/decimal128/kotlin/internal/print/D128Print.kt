@@ -12,9 +12,9 @@ import com.decimal128.kotlin.internal.core.ascii_minus
 import com.decimal128.kotlin.internal.core.ascii_N
 import com.decimal128.kotlin.internal.core.ascii_plus
 import com.decimal128.kotlin.internal.core.ascii_s
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNotSNAN
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNotSignaling
 import com.decimal128.kotlin.internal.core.d128_nanPayload
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_signBit
@@ -50,7 +50,7 @@ private fun d128ToString(x: Decimal128, formatStyle: Int): String {
     val ascii = AsciiBuffer()
     // a minus sign is always written; routines overwrite it for non-negatives
     ascii.set(0, ascii_minus)
-    if (d128_isFIN(x)) {
+    if (d128_isFinite(x)) {
         return toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii)
     }
     if (formatStyle == FORMAT_INTEL_LIBBID) {
@@ -71,10 +71,10 @@ private val INTEL_LIBBID_SPECIAL_STRINGS = arrayOf(
 
 private fun toNonFiniteString(x: Decimal128, ascii: AsciiBuffer): String {
     val signBit = d128_signBit(x)
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return SPECIAL_VALUE_STRINGS[signBit]
     }
-    val snanBit = if (d128_isNotSNAN(x)) 0 else 1
+    val snanBit = if (d128_isNotSignaling(x)) 0 else 1
     val nanIndex = 2 + (snanBit shl 1)
     val nanStr = SPECIAL_VALUE_STRINGS[nanIndex + signBit]
     val nanPayload = d128_nanPayload(x)
@@ -329,6 +329,6 @@ private fun toIntelLibbidString(sign: Boolean, qExp: Int, u128: U128, digitLen: 
 // payload is not shown, as bid128_to_string does not show it.
 private fun toIntelLibbidNonFinite(x: Decimal128): String {
     val signBit = d128_signBit(x)
-    val index = if (d128_isINF(x)) 0 else (if (d128_isNotSNAN(x)) 2 else 4)
+    val index = if (d128_isInfinite(x)) 0 else (if (d128_isNotSignaling(x)) 2 else 4)
     return INTEL_LIBBID_SPECIAL_STRINGS[index + signBit]
 }

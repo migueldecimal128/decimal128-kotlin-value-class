@@ -40,13 +40,13 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // | qNaN            | NaN (propagates, no flag)                 |
 // | sNaN            | NaN, signals `invalidOperation`           |
 internal fun d128_logB_ctxnull(x: Decimal128, ctxnull: Context?): Decimal128 {
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         return ctxSignalDivByZero_ctxnull(ctxnull, true)
     }
-    if (d128_isFNZ(x)) {
+    if (d128_isFiniteNonzero(x)) {
         return d128_fromInt64(d128_sciExp(x).toLong())
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return D128_POS_INFINITY
     }
     // NaN: qNaN propagates, sNaN signals invalid_operation
@@ -79,7 +79,7 @@ internal fun d128_fromInt64QExp_ctxnull(n: Long, qExp: Int, ctxnull: Context?): 
 //
 // Infinities pass through unchanged; sNaNs signal `invalid_operation`.
 internal fun d128_scaleB_ctxnull(x: Decimal128, pow10Delta: Int, ctxnull: Context?): Decimal128 {
-    if (d128_isFIN(x)) {
+    if (d128_isFinite(x)) {
         val pow10DeltaCapped = maxOf(minOf(pow10Delta, 100_000), -100_000)
         val qNew = d128_qExp(x) + pow10DeltaCapped
         val rounding = if (ctxnull != null) ctxnull.round else ROUND_TIES_TO_EVEN
@@ -92,7 +92,7 @@ internal fun d128_scaleB_ctxnull(x: Decimal128, pow10Delta: Int, ctxnull: Contex
         }
         return finalize_128_ctxnull(d128_signFlag(x), qNew, coeff, RESIDUE_EXACT, rounding, ctxnull)
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return x
     }
     return ctxNanOperand1_ctxnull(ctxnull, x)
@@ -106,19 +106,19 @@ internal fun d128_scaleB_ctxnull(x: Decimal128, pow10Delta: Int, ctxnull: Contex
 // equal. For non-finite values: two infinities share a quantum; a NaN
 // shares a quantum only with another NaN.
 internal fun d128_isSameQuantum(x: Decimal128, other: Decimal128): Boolean {
-    if (d128_isFIN(x)) {
-        return d128_isFIN(other) && d128_qExp(x) == d128_qExp(other)
+    if (d128_isFinite(x)) {
+        return d128_isFinite(other) && d128_qExp(x) == d128_qExp(other)
     }
-    if (d128_isINF(x)) {
-        return d128_isINF(other)
+    if (d128_isInfinite(x)) {
+        return d128_isInfinite(other)
     }
-    return d128_isNAN(other)
+    return d128_isNaN(other)
 }
 
 // The quantum (encoded exponent) of a finite x. A non-finite x signals
 // invalidOperation and returns the minimum integer as a sentinel.
 internal fun d128_quantumInt_ctxnull(x: Decimal128, ctxnull: Context?): Int {
-    if (d128_isFIN(x)) {
+    if (d128_isFinite(x)) {
         return d128_qExp(x)
     }
     ctxSignalInvalidOperation_ctxnull(ctxnull, QUANTUM_OF_NON_FINITE, x)
@@ -218,7 +218,7 @@ internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: I
 // exact division by 10^d (quantizeCoarser_ctxnull); the rest is the general
 // body's.
 internal fun d128_quantize_slow_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    if (rounding < ROUND_05_UP && d128_isFIN(x) && d128_isFIN(y)) {
+    if (rounding < ROUND_05_UP && d128_isFinite(x) && d128_isFinite(y)) {
         val qTarget = d128_qExp(y)
         val d = qTarget - d128_qExp(x)
         if ((d - 1).toUInt() < 34u) {
@@ -237,11 +237,11 @@ internal fun d128_quantize_general_rnd_ctxnull(x: Decimal128, y: Decimal128, rou
         val t = d128_quantize_general_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
-    val xInf = d128_isINF(x)
-    val yInf = d128_isINF(y)
+    val xInf = d128_isInfinite(x)
+    val yInf = d128_isInfinite(y)
     if (xInf || yInf) {
         if (xInf && yInf) {
             return d128_infinity(d128_signFlag(x))

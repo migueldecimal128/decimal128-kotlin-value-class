@@ -36,7 +36,7 @@ internal fun comparePartialQuiet754(x: Decimal128, y: Decimal128): Int {
     if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return CMP754_UNORDERED
     }
     return compareNonFinite(x, y)
@@ -48,7 +48,7 @@ internal fun comparePartialSignaling754(x: Decimal128, y: Decimal128): Int {
     if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         signalInvalidCompare_quiet()
         return CMP754_UNORDERED
     }
@@ -173,7 +173,7 @@ internal fun d128_comparePartialSignaling(x: Decimal128, y: Decimal128): Int {
 // Magnitude compare of two finite-nonzero values: -1 / 0 / +1. Shared with the
 // add and subtract cores.
 internal fun cmpMagFnzFnz(x: Decimal128, y: Decimal128): Int {
-    verify("") { d128_isFNZ(x) && d128_isFNZ(y) }
+    verify("") { d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y) }
     val qDelta = d128_qExp(x) - d128_qExp(y)
     if (qDelta >= 34) { return 1 }
     if (qDelta <= -34) { return -1 }
@@ -342,13 +342,13 @@ internal fun d128_isLessUnorderedSignaling(x: Decimal128, y: Decimal128): Boolea
 
 private fun compareFinFin(x: Decimal128, y: Decimal128): Int {
     verify("") { d128_bothFinite(x, y) }
-    if (d128_isZER(x)) {
-        if (d128_isZER(y)) {
+    if (d128_isZero(x)) {
+        if (d128_isZero(y)) {
             return CMP754_EQ
         }
         return if (d128_signFlag(y)) CMP754_GT else CMP754_LT
     }
-    if (d128_isZER(y)) {
+    if (d128_isZero(y)) {
         return if (d128_signFlag(x)) CMP754_LT else CMP754_GT
     }
     // both FNZ
@@ -365,15 +365,15 @@ private fun compareFinFin(x: Decimal128, y: Decimal128): Int {
 }
 
 private fun compareNonFinite(x: Decimal128, y: Decimal128): Int {
-    verify("") { !d128_isNAN(x) && !d128_isNAN(y) }
-    verify("") { d128_isINF(x) || d128_isINF(y) }
-    if (d128_isINF(x) && d128_isINF(y)) {
+    verify("") { !d128_isNaN(x) && !d128_isNaN(y) }
+    verify("") { d128_isInfinite(x) || d128_isInfinite(y) }
+    if (d128_isInfinite(x) && d128_isInfinite(y)) {
         if (d128_signFlag(x) == d128_signFlag(y)) {
             return CMP754_EQ
         }
         return if (d128_signFlag(x)) CMP754_LT else CMP754_GT
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return if (d128_signFlag(x)) CMP754_LT else CMP754_GT
     }
     return if (d128_signFlag(y)) CMP754_GT else CMP754_LT
@@ -385,8 +385,8 @@ internal fun comparePartialQuiet754_ctx(x: Decimal128, y: Decimal128, ctx: Conte
     if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        if (d128_isSNAN(x) || d128_isSNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
+        if (d128_isSignaling(x) || d128_isSignaling(y)) {
             ctxSignalInvalidOperation_ctxnull(ctx, SNAN_OPERAND)
         }
         return CMP754_UNORDERED
@@ -398,8 +398,8 @@ internal fun comparePartialSignaling754_ctx(x: Decimal128, y: Decimal128, ctx: C
     if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        val cause = if (d128_isSNAN(x) || d128_isSNAN(y)) SNAN_OPERAND else NAN_OPERAND
+    if (d128_isNaN(x) || d128_isNaN(y)) {
+        val cause = if (d128_isSignaling(x) || d128_isSignaling(y)) SNAN_OPERAND else NAN_OPERAND
         ctxSignalInvalidOperation_ctxnull(ctx, cause)
         return CMP754_UNORDERED
     }

@@ -71,15 +71,15 @@ class TestBid64Decode {
         for (tc in testCases) {
             val decoded = d128_from_bid64(tc.bid64)
             assertTrue(d128_bitwiseEQ(decoded, tc.expected), "bid64 decode mismatch for ${tc.name}")
-            assertEquals(d128_isNAN(tc.expected), d128_isNAN(decoded), "isNAN ${tc.name}")
-            assertEquals(d128_isSNAN(tc.expected), d128_isSNAN(decoded), "isSNAN ${tc.name}")
-            assertEquals(d128_isINF(tc.expected), d128_isINF(decoded), "isINF ${tc.name}")
-            assertEquals(d128_isZER(tc.expected), d128_isZER(decoded), "isZER ${tc.name}")
+            assertEquals(d128_isNaN(tc.expected), d128_isNaN(decoded), "isNaN ${tc.name}")
+            assertEquals(d128_isSignaling(tc.expected), d128_isSignaling(decoded), "isSignaling ${tc.name}")
+            assertEquals(d128_isInfinite(tc.expected), d128_isInfinite(decoded), "isInfinite ${tc.name}")
+            assertEquals(d128_isZero(tc.expected), d128_isZero(decoded), "isZero ${tc.name}")
             assertEquals(d128_signFlag(tc.expected), d128_signFlag(decoded), "signFlag ${tc.name}")
-            if (d128_isFNZ(tc.expected)) {
+            if (d128_isFiniteNonzero(tc.expected)) {
                 assertEquals(d128_qExp(tc.expected), d128_qExp(decoded), "qExp ${tc.name}")
             }
-            if (d128_isNAN(tc.expected)) {
+            if (d128_isNaN(tc.expected)) {
                 assertEquals(d128_nanPayload(tc.expected), d128_nanPayload(decoded), "payload ${tc.name}")
             }
         }

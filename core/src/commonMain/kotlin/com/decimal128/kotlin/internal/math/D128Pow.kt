@@ -22,12 +22,12 @@ import com.decimal128.kotlin.internal.core.d128_digitLen
 import com.decimal128.kotlin.internal.core.d128_fromInt64
 import com.decimal128.kotlin.internal.core.d128_infinity
 import com.decimal128.kotlin.internal.core.d128_zero
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isFNZ
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isQNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isFiniteNonzero
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isQuietNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.D128_POS_INFINITY
 import com.decimal128.kotlin.internal.core.D128_ZERO
 import com.decimal128.kotlin.internal.core.d128_qExp
@@ -77,9 +77,9 @@ internal fun d128_pow_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, c
     }
 
     // NaN operands (y is not an exact integer here).
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         // pow(1, qNaN) = 1 with no exception (IEEE 754-2019 §9.2).
-        if (d128_isFNZ(x) && !d128_signFlag(x) && d128_isQNAN(y) &&
+        if (d128_isFiniteNonzero(x) && !d128_signFlag(x) && d128_isQuietNaN(y) &&
             cmpMagFnzFnz(x, D128_POW_ONE) == 0
         ) {
             return d128_fromInt64(1L)
@@ -88,20 +88,20 @@ internal fun d128_pow_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, c
     }
 
     // x, y finite or infinite; y is non-integer (so y may be inf).
-    if (d128_isZER(x)) {
-        if (d128_isINF(y)) {
+    if (d128_isZero(x)) {
+        if (d128_isInfinite(y)) {
             // pow(+-0, +-inf): y > 0 -> +0, y < 0 -> +inf (no divideByZero).
             return if (d128_signFlag(y)) D128_POS_INFINITY else D128_ZERO
         }
         return powZerFnz(y, ctxnull)
     }
-    if (d128_isINF(x)) {
-        if (d128_isINF(y)) {
+    if (d128_isInfinite(x)) {
+        if (d128_isInfinite(y)) {
             return powFnzInf(x, y)
         }
         return powInfFnz(y)
     }
-    if (d128_isINF(y)) {
+    if (d128_isInfinite(y)) {
         return powFnzInf(x, y)
     }
     return powFnzFnz(x, y, rounding, ctxnull)
@@ -112,18 +112,18 @@ internal fun d128_pow_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, c
 // A finite non-zero |x| != 1 is computed in multiple precision, as Go's math/decimal
 // does: by pown for |y| < 2^62, else as e^(y ln |x|).
 private fun powHugeIntegerY(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
     val neg = d128_signFlag(x) && d128_isOddIntegral(y)
     val yNeg = d128_signFlag(y)
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         if (yNeg) {
             return ctxSignalDivByZero_ctxnull(ctxnull, neg)    // ±∞, divideByZero
         }
         return d128_zero(neg, d128_qExp(x) * 9999)              // pownZER's cohort (clamped)
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return if (yNeg) d128_zero(neg, 0) else d128_infinity(neg)
     }
     // |x| == 1: pown's cohort, clamp(y·Q(x), −33, 0); |y| >= 2^31 and Q(x) <= 0.
@@ -155,10 +155,10 @@ private fun powInfFnz(y: Decimal128): Decimal128 {
 
 // pow(x, +/-inf), x finite non-zero or +/-inf.
 private fun powFnzInf(x: Decimal128, y: Decimal128): Decimal128 {
-    if (d128_isFNZ(x) && cmpMagFnzFnz(x, D128_POW_ONE) == 0) {
+    if (d128_isFiniteNonzero(x) && cmpMagFnzFnz(x, D128_POW_ONE) == 0) {
         return d128_fromInt64(1L)
     }
-    val xLessThanOne = d128_isFNZ(x) && d128_sciExp(x) < 0
+    val xLessThanOne = d128_isFiniteNonzero(x) && d128_sciExp(x) < 0
     val yNeg = d128_signFlag(y)
     return if (xLessThanOne != yNeg) D128_ZERO else D128_POS_INFINITY
 }
@@ -185,10 +185,10 @@ private fun powFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Cont
 
 // True iff x is an exact integer (a finite value with no fractional part).
 internal fun d128_isExactIntegral(x: Decimal128): Boolean {
-    if (!d128_isFIN(x)) {
+    if (!d128_isFinite(x)) {
         return false
     }
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         return true
     }
     val q = d128_qExp(x)

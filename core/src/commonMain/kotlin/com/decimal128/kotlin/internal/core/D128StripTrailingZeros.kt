@@ -31,13 +31,13 @@ internal fun d128_stripTrailingZeros_ctx(x: Decimal128, maxToStrip: Int, ctx: Co
 
 // Shared implementation. `ctx == nil` for Quiet, non-nil for ctx-aware.
 internal fun stripTrailingZerosImpl(x: Decimal128, maxToStrip: Int, ctxnull: Context?): Decimal128 {
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(null, x)
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return x
     }
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         return d128_zero(d128_signFlag(x), 0)
     }
     if (maxToStrip <= 0) {

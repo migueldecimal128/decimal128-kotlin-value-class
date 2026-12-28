@@ -82,7 +82,7 @@ value class Decimal128 internal constructor(
     // MARK: - Classification
 
     /** `true` if this value is a quiet or signaling NaN. */
-    fun isNaN(): Boolean = d128_isNAN(this)
+    fun isNaN(): Boolean = d128_isNaN(this)
 
     // MARK: - Equality and hashing (WrapperLayer.md §4.2)
 
@@ -94,7 +94,7 @@ value class Decimal128 internal constructor(
      * on NaN alone.
      */
     override fun equals(other: Any?): Boolean =
-        (other is Decimal128) && (d128_isEqual(this, other) || (d128_isNAN(this) && d128_isNAN(other)))
+        (other is Decimal128) && (d128_isEqual(this, other) || (d128_isNaN(this) && d128_isNaN(other)))
 
     /**
      * A hash consistent with key equality: every member of a cohort (`1.0`, `1.00`, `100E-2`) and
@@ -108,19 +108,19 @@ value class Decimal128 internal constructor(
     }
 
     /** `true` if this value is a signaling NaN. */
-    val isSignalingNaN: Boolean get() = d128_isSNAN(this)
+    val isSignalingNaN: Boolean get() = d128_isSignaling(this)
 
     /** `true` if this value is finite (neither infinite nor NaN). */
     fun isFinite(): Boolean = d128_isFinite(this)
 
     /** `true` if this value is positive or negative infinity. */
-    fun isInfinite(): Boolean = d128_isINF(this)
+    fun isInfinite(): Boolean = d128_isInfinite(this)
 
     /** `true` if this value is positive or negative zero. */
-    val isZero: Boolean get() = d128_isZER(this)
+    val isZero: Boolean get() = d128_isZero(this)
 
     /** `true` if the sign of this value is negative. NaN and zero carry a sign like any other value. */
-    val isNegative: Boolean get() = d128_isNegative(this)
+    val isNegative: Boolean get() = d128_isSignMinus(this)
 
     /**
      * `true` if this value is finite and lies in `Long.MIN_VALUE...Long.MAX_VALUE` -- the

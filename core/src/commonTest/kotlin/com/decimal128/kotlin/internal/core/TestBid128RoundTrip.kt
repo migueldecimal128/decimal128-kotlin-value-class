@@ -108,15 +108,15 @@ class TestBid128RoundTrip {
             val decoded = d128_from_bid128(bid)
 
             assertTrue(d128_bitwiseEQ(decoded, original), "Round-trip mismatch for ${tc.name}")
-            assertEquals(d128_isNAN(original), d128_isNAN(decoded), "isNAN mismatch in ${tc.name}")
-            assertEquals(d128_isSNAN(original), d128_isSNAN(decoded), "isSNAN mismatch in ${tc.name}")
-            assertEquals(d128_isINF(original), d128_isINF(decoded), "isINF mismatch in ${tc.name}")
-            assertEquals(d128_isZER(original), d128_isZER(decoded), "isZER mismatch in ${tc.name}")
+            assertEquals(d128_isNaN(original), d128_isNaN(decoded), "isNaN mismatch in ${tc.name}")
+            assertEquals(d128_isSignaling(original), d128_isSignaling(decoded), "isSignaling mismatch in ${tc.name}")
+            assertEquals(d128_isInfinite(original), d128_isInfinite(decoded), "isInfinite mismatch in ${tc.name}")
+            assertEquals(d128_isZero(original), d128_isZero(decoded), "isZero mismatch in ${tc.name}")
             assertEquals(d128_signFlag(original), d128_signFlag(decoded), "signFlag mismatch in ${tc.name}")
-            if (d128_isFNZ(original)) {
+            if (d128_isFiniteNonzero(original)) {
                 assertEquals(d128_qExp(original), d128_qExp(decoded), "qExp mismatch in ${tc.name}")
             }
-            if (d128_isNAN(original)) {
+            if (d128_isNaN(original)) {
                 assertEquals(d128_nanPayload(original), d128_nanPayload(decoded), "NaN payload mismatch in ${tc.name}")
             }
         }

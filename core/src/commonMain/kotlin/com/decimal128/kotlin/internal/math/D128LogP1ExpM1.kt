@@ -21,10 +21,10 @@ import com.decimal128.kotlin.internal.core.ctxNanOperand1_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
 import com.decimal128.kotlin.internal.core.d128_fromInt64
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_sciExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
 import com.decimal128.kotlin.internal.core.finalizeOverflow_ctxnull
@@ -121,8 +121,8 @@ internal fun d128_expm1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
         val t = d128_expm1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             return x                                         // expm1(±0) = ±0
         }
         return expM1FNZ(x, rounding, ctxnull)
@@ -146,8 +146,8 @@ internal fun d128_exp2m1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Cont
         val t = d128_exp2m1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             return x                                         // exp2m1(±0) = ±0
         }
         return exp2M1FNZ(x, rounding, ctxnull)
@@ -171,8 +171,8 @@ internal fun d128_exp10m1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Con
         val t = d128_exp10m1_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             return x                                         // exp10m1(±0) = ±0
         }
         return exp10M1FNZ(x, rounding, ctxnull)
@@ -184,8 +184,8 @@ internal fun d128_exp10m1_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Con
 
 // Log family: -1 -> -inf with divideByZero; below -1 (and -inf) -> invalid; +inf -> +inf.
 private fun logP1Dispatch(x: Decimal128, base: Int, rounding: Int, ctxnull: Context?): Decimal128 {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             return x                                         // ±0, sign and exponent kept
         }
         if (d128_signFlag(x)) {
@@ -199,10 +199,10 @@ private fun logP1Dispatch(x: Decimal128, base: Int, rounding: Int, ctxnull: Cont
         }
         return logP1FNZ(x, base, rounding, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    verify("") { d128_isINF(x) }
+    verify("") { d128_isInfinite(x) }
     if (d128_signFlag(x)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, LOG_OF_NEG_NUMBER)
     }
@@ -211,10 +211,10 @@ private fun logP1Dispatch(x: Decimal128, base: Int, rounding: Int, ctxnull: Cont
 
 // Exp family: +inf -> +inf, -inf -> -1 exactly, NaN propagates.
 private fun expM1NonFinite(x: Decimal128, ctxnull: Context?): Decimal128 {
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    verify("") { d128_isINF(x) }
+    verify("") { d128_isInfinite(x) }
     return if (d128_signFlag(x)) d128_fromInt64(-1L) else D128_POS_INFINITY
 }
 

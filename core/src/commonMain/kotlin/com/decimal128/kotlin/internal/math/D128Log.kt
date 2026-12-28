@@ -10,10 +10,10 @@ import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
 import com.decimal128.kotlin.internal.core.d128_digitLen
 import com.decimal128.kotlin.internal.core.d128_fromInt64
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.D128_POS_INFINITY
 import com.decimal128.kotlin.internal.core.d128_sciExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
@@ -104,8 +104,8 @@ internal fun d128_log10_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
 // negative, NaN, infinity, and log10 of an exact power of ten); any other
 // finite x goes to logImplFNZ.
 private fun logDispatch(x: Decimal128, base: Int, rounding: Int, ctxnull: Context?): Decimal128 {
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             return ctxSignalDivByZero_ctxnull(ctxnull, true) // log(+/-0) = -inf
         }
         if (d128_signFlag(x)) {
@@ -116,10 +116,10 @@ private fun logDispatch(x: Decimal128, base: Int, rounding: Int, ctxnull: Contex
         }
         return logImplFNZ(x, base, rounding, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    verify("") { d128_isINF(x) }
+    verify("") { d128_isInfinite(x) }
     if (d128_signFlag(x)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, LOG_OF_NEG_NUMBER)
     }

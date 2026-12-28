@@ -10,11 +10,11 @@ import com.decimal128.kotlin.internal.core.ROUND_TIES_TO_EVEN
 import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.bitLen_u64
 import com.decimal128.kotlin.internal.core.ctxNanOperand2_ctxnull
-import com.decimal128.kotlin.internal.core.d128_isFNZ
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isQNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFiniteNonzero
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isQuietNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_u128
 import com.decimal128.kotlin.internal.core.d128_zero
@@ -61,7 +61,7 @@ internal fun d128_hypot_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int,
         val t = d128_hypot_rnd_ctxnull(x, y, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isFNZ(x) && d128_isFNZ(y)) {
+    if (d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y)) {
         return hypotFnzFnz(x, y, rounding, ctxnull)
     }
     return hypotSpecial(x, y, ctxnull)
@@ -71,13 +71,13 @@ internal fun d128_hypot_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int,
 // are +inf; a signaling NaN signals invalid; hypot(+-0, +-0) is +0. A zero gives the other
 // operand's magnitude, exactly.
 private fun hypotSpecial(x: Decimal128, y: Decimal128, ctxnull: Context?): Decimal128 {
-    if (d128_isNAN(x) || d128_isNAN(y)) {
-        if ((d128_isINF(x) && d128_isQNAN(y)) || (d128_isQNAN(x) && d128_isINF(y))) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
+        if ((d128_isInfinite(x) && d128_isQuietNaN(y)) || (d128_isQuietNaN(x) && d128_isInfinite(y))) {
             return D128_POS_INFINITY
         }
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
-    if (d128_isINF(x) || d128_isINF(y)) {
+    if (d128_isInfinite(x) || d128_isInfinite(y)) {
         return D128_POS_INFINITY
     }
     // A zero: the other operand's magnitude, with the smaller of the two exponents, or as near
@@ -85,10 +85,10 @@ private fun hypotSpecial(x: Decimal128, y: Decimal128, ctxnull: Context?): Decim
     val qx = d128_qExp(x)
     val qy = d128_qExp(y)
     val low = if (qx < qy) qx else qy
-    if (d128_isZER(x) && d128_isZER(y)) {
+    if (d128_isZero(x) && d128_isZero(y)) {
         return d128_zero(false, low)
     }
-    val other = if (d128_isZER(x)) y else x
+    val other = if (d128_isZero(x)) y else x
     val c = d128_u128(other)
     val q = d128_qExp(other)
     var pad = q - low

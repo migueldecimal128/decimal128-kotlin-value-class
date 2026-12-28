@@ -17,10 +17,10 @@ import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
 import com.decimal128.kotlin.internal.core.d128_divide_rnd_ctxnull
 import com.decimal128.kotlin.internal.core.d128_fromInt64
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.D128_NEG_INFINITY
 import com.decimal128.kotlin.internal.core.D128_POS_INFINITY
 import com.decimal128.kotlin.internal.core.D128_ZERO
@@ -60,8 +60,8 @@ internal fun d128_rootn_rnd_ctxnull(x: Decimal128, n: Int, rounding: Int, ctxnul
     val xSign = d128_signFlag(x)
     val nIsOdd = (n and 1) != 0
 
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             // rootn(+-0, n): n < 0 -> +-inf (divideByZero); n > 0 -> +-0. Sign
             // carries only for odd n.
             val resultSign = nIsOdd && xSign
@@ -75,10 +75,10 @@ internal fun d128_rootn_rnd_ctxnull(x: Decimal128, n: Int, rounding: Int, ctxnul
         }
         return rootnFNZ(x, n, rounding, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    verify("") { d128_isINF(x) }
+    verify("") { d128_isInfinite(x) }
     if (xSign && nIsOdd) {
         return if (n < 0) d128_zero(true, 0) else D128_NEG_INFINITY // -inf, odd n
     }

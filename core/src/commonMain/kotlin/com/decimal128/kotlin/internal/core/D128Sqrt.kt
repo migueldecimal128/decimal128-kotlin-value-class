@@ -36,8 +36,8 @@ internal fun d128_sqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Contex
         val t = d128_sqrt_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             // squareRoot(+/-0) = +/-0; exponent floor(Q/2).
             return d128_zero(d128_signFlag(x), d128_qExp(x) shr 1)
         }
@@ -46,10 +46,10 @@ internal fun d128_sqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Contex
         }
         return sqrtMagnitudeFnz_ctxnull(x, rounding, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    verify("") { d128_isINF(x) }
+    verify("") { d128_isInfinite(x) }
     if (d128_signFlag(x)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, SQUARE_ROOT_OF_NEG_INFINITY)
     }

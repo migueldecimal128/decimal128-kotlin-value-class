@@ -89,7 +89,7 @@ object RosettaDispatch {
     // a NaN c propagates unchanged (CairoVectorsWorkOrder.md D-1 (a); 754-2019
     // §6.3 leaves a NaN result's sign unspecified, and the corpus expects the
     // operand's).
-    fun fmsAddend(c: Decimal128): Decimal128 = if (d128_isNAN(c)) c else d128_negate(c)
+    fun fmsAddend(c: Decimal128): Decimal128 = if (d128_isNaN(c)) c else d128_negate(c)
 
     private fun decTernary(tc: RosettaCase, observed: Decimal128, x: Decimal128, y: Decimal128, z: Decimal128): DispatchResult {
         var exp = RosettaDialect.decodeExpectedDec(tc.resultStr, tc.source)
@@ -164,13 +164,13 @@ object RosettaDispatch {
         val t = RosettaText.trim(s)
         if (RosettaText.hasPrefix(t, "#")) {
             val d = RosettaDialect.decodeExpectedDec(t, Source.DECTEST)
-            if (d128_isNAN(d)) {
+            if (d128_isNaN(d)) {
                 return CMP754_UNORDERED
             }
-            if (d128_isZER(d)) {
+            if (d128_isZero(d)) {
                 return CMP754_EQ
             }
-            return if (d128_isNegative(d)) CMP754_LT else CMP754_GT
+            return if (d128_isSignMinus(d)) CMP754_LT else CMP754_GT
         }
         return when (t) {
             "-1" -> CMP754_LT
@@ -222,14 +222,14 @@ object RosettaDispatch {
 
             // Unary predicates → Bool (no ctx; quiet)
             CanonicalOp.d128_isFinite -> boolResult(tc, d128_isFinite(op(tc, ctx, 0)))
-            CanonicalOp.d128_isInf -> boolResult(tc, d128_isINF(op(tc, ctx, 0)))
-            CanonicalOp.d128_isNaN -> boolResult(tc, d128_isNAN(op(tc, ctx, 0)))
-            CanonicalOp.d128_isQNaN -> boolResult(tc, d128_isQNAN(op(tc, ctx, 0)))
+            CanonicalOp.d128_isInf -> boolResult(tc, d128_isInfinite(op(tc, ctx, 0)))
+            CanonicalOp.d128_isNaN -> boolResult(tc, d128_isNaN(op(tc, ctx, 0)))
+            CanonicalOp.d128_isQNaN -> boolResult(tc, d128_isQuietNaN(op(tc, ctx, 0)))
             CanonicalOp.d128_isNormal -> boolResult(tc, d128_isNormal(op(tc, ctx, 0)))
-            CanonicalOp.d128_isSignaling -> boolResult(tc, d128_isSNAN(op(tc, ctx, 0)))
-            CanonicalOp.d128_isSigned -> boolResult(tc, d128_isNegative(op(tc, ctx, 0)))
+            CanonicalOp.d128_isSignaling -> boolResult(tc, d128_isSignaling(op(tc, ctx, 0)))
+            CanonicalOp.d128_isSigned -> boolResult(tc, d128_isSignMinus(op(tc, ctx, 0)))
             CanonicalOp.d128_isSubnormal -> boolResult(tc, d128_isSubnormal(op(tc, ctx, 0)))
-            CanonicalOp.d128_isZero -> boolResult(tc, d128_isZER(op(tc, ctx, 0)))
+            CanonicalOp.d128_isZero -> boolResult(tc, d128_isZero(op(tc, ctx, 0)))
 
             // Binary compare predicates → Bool (ctx; quiet + signaling)
             CanonicalOp.d128_isEqual_ctx -> boolResult(tc, d128_isEqual_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx))

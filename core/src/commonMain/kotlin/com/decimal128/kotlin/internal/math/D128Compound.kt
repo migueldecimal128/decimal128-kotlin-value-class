@@ -18,9 +18,9 @@ import com.decimal128.kotlin.internal.core.ctxNanOperand1_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
 import com.decimal128.kotlin.internal.core.d128_fromInt64
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isQNAN
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isQuietNaN
 import com.decimal128.kotlin.internal.core.D128_POS_INFINITY
 import com.decimal128.kotlin.internal.core.InvalidCause
 import com.decimal128.kotlin.internal.core.ROUND_TIES_TO_EVEN
@@ -47,9 +47,9 @@ internal fun d128_compound_rnd_ctxnull(x: Decimal128, n: Int, rounding: Int, ctx
         val t = d128_compound_rnd_ctxnull(x, n, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         // compound(x, 0) is 1 for a quiet NaN (IEEE 754-2019 §9.2).
-        if (n == 0 && d128_isQNAN(x)) {
+        if (n == 0 && d128_isQuietNaN(x)) {
             return d128_fromInt64(1L)
         }
         return ctxNanOperand1_ctxnull(ctxnull, x)
@@ -59,7 +59,7 @@ internal fun d128_compound_rnd_ctxnull(x: Decimal128, n: Int, rounding: Int, ctx
         return ctxSignalInvalidOperation_ctxnull(ctxnull, InvalidCause.COMPOUND_X_LT_NEG_ONE)
     }
     if (r.value.kind == UNPACKED_INFINITY) {
-        if (!d128_isINF(x)) {
+        if (!d128_isInfinite(x)) {
             return ctxSignalDivByZero_ctxnull(ctxnull, false) // (1 + -1)^(n<0)
         }
         return D128_POS_INFINITY // (1 + inf)^(n>0)

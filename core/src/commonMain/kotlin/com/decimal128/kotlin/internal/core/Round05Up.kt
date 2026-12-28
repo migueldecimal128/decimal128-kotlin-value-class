@@ -39,7 +39,7 @@ import com.decimal128.kotlin.internal.primitive.verify
 // inexact is set and the finite result's last digit is 0 or 5; otherwise returns
 // truncated unchanged.
 internal fun round05Up_fromTowardZero(truncated: Decimal128, inexact: Boolean): Decimal128 {
-    if (!inexact || !d128_isFIN(truncated)) {
+    if (!inexact || !d128_isFinite(truncated)) {
         return truncated
     }
     // A last digit of 0 or 5 is a coefficient that is a multiple of 5.

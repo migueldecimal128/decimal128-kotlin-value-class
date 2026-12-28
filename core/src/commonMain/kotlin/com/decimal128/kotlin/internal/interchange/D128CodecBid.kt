@@ -5,10 +5,10 @@ package com.decimal128.kotlin.internal.interchange
 import com.decimal128.kotlin.Decimal128
 
 import com.decimal128.kotlin.internal.core.d128_infinity
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isSNAN
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isSignaling
 import com.decimal128.kotlin.internal.core.d128_nan_64x64
 import com.decimal128.kotlin.internal.core.d128_nanPayload
 import com.decimal128.kotlin.internal.core.d128_qExp
@@ -71,12 +71,12 @@ internal fun bid128Encode(d: Decimal128): U128 {
     //   NaN    -> d128_nanPayload(d) (raw 110-bit payload, < 10^33)
     //   Inf    -> 0 (no coefficient bits in T)
     val coeff: U128
-    if (d128_isFIN(d)) {
+    if (d128_isFinite(d)) {
         coeff = d128_u128(d)
-    } else if (d128_isNAN(d)) {
+    } else if (d128_isNaN(d)) {
         coeff = d128_nanPayload(d)
     } else {
-        verify("") { d128_isINF(d) }
+        verify("") { d128_isInfinite(d) }
         coeff = U128(0, 0)
     }
 
@@ -106,7 +106,7 @@ private fun encodeSignAndGCombinationFieldBid128(d: Decimal128, mostSigBits3: In
     val signBitLong = d128_signBit(d).toLong() shl 63
     val gCombinationField: Int
 
-    if (d128_isFIN(d)) {
+    if (d128_isFinite(d)) {
         val qExp = d128_qExp(d)
         verify("") { qExp >= QTINY_NEG_6176 && qExp <= QMAX_6111 }
         val biasedQExp = qExp - QTINY_NEG_6176 // bias is 6176; QTINY is -6176
@@ -114,12 +114,12 @@ private fun encodeSignAndGCombinationFieldBid128(d: Decimal128, mostSigBits3: In
         // (that pattern is reserved for non-finite tags).
         verify("") { (biasedQExp and 0x3000) != 0x3000 }
         gCombinationField = (biasedQExp shl 3) or mostSigBits3
-    } else if (d128_isINF(d)) {
+    } else if (d128_isInfinite(d)) {
         // G[0:4] = 11110
         gCombinationField = 0b11110 shl 12
     } else {
-        verify("") { d128_isNAN(d) }
-        if (d128_isSNAN(d)) {
+        verify("") { d128_isNaN(d) }
+        if (d128_isSignaling(d)) {
             // G[0:5] = 111111
             gCombinationField = 0b111111 shl 11
         } else {

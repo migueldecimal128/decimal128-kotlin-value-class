@@ -56,7 +56,7 @@ class TestFinance {
         check("npv r=0.20", "-87.96296296296296296296", d128_npv_tte(dec("0.20"), flows))
 
         val irrResult = d128_irr_tte(flows, dec("0.1"), dec("1e-10"), 200)
-        assertTrue(!d128_isNAN(irrResult), "IRR did not converge")
+        assertTrue(!d128_isNaN(irrResult), "IRR did not converge")
         check("irr", "0.14332259275356270085", irrResult)
         check("npv at irr", "0", d128_npv_tte(irrResult, flows), "1e-8")
 

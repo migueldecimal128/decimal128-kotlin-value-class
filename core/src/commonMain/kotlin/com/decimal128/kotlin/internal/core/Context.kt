@@ -164,8 +164,8 @@ internal fun ctxSignalInvalidOperation_ctxnull(ctxnull: Context?, cause: Int): D
 // The operand must be a NaN; callers pass one only when an operand was
 // signaling.
 internal fun ctxSignalSNanOperandFound_ctxnull(ctxnull: Context?, nan: Decimal128): Decimal128 {
-    verify("") { d128_isNAN(nan) }
-    val quietedNaN = if (d128_isSNAN(nan)) d128_quieted(nan) else nan
+    verify("") { d128_isNaN(nan) }
+    val quietedNaN = if (d128_isSignaling(nan)) d128_quieted(nan) else nan
     if (ctxnull != null) {
         ctxnull.flags.set(EXC754_INVALID_OPERATION)
     }
@@ -176,11 +176,11 @@ internal fun ctxSignalSNanOperandFound_ctxnull(ctxnull: Context?, nan: Decimal12
 // y is a NaN or only y is signaling. If either operand is signaling, the
 // result is quieted and invalidOperation is signaled.
 internal fun ctxNanOperand2_ctxnull(ctxnull: Context?, x: Decimal128, y: Decimal128): Decimal128 {
-    verify("") { d128_isNAN(x) || d128_isNAN(y) }
-    val takeY = !d128_isNAN(x) || (d128_isSNAN(y) && !d128_isSNAN(x))
+    verify("") { d128_isNaN(x) || d128_isNaN(y) }
+    val takeY = !d128_isNaN(x) || (d128_isSignaling(y) && !d128_isSignaling(x))
     val theNaN = if (takeY) y else x
-    verify("") { d128_isNAN(theNaN) }
-    val isSignaling = d128_isSNAN(x) || d128_isSNAN(y)
+    verify("") { d128_isNaN(theNaN) }
+    val isSignaling = d128_isSignaling(x) || d128_isSignaling(y)
     if (!isSignaling) {
         return theNaN
     }
@@ -190,8 +190,8 @@ internal fun ctxNanOperand2_ctxnull(ctxnull: Context?, x: Decimal128, y: Decimal
 // Propagates a single NaN operand: a quiet NaN unchanged; a signaling NaN
 // quieted, with invalidOperation signaled.
 internal fun ctxNanOperand1_ctxnull(ctxnull: Context?, x: Decimal128): Decimal128 {
-    verify("") { d128_isNAN(x) }
-    if (d128_isQNAN(x)) {
+    verify("") { d128_isNaN(x) }
+    if (d128_isQuietNaN(x)) {
         return x
     }
     return ctxSignalSNanOperandFound_ctxnull(ctxnull, x)
@@ -215,6 +215,6 @@ internal fun signalInvalidCompare_quiet() {
 }
 
 internal fun signalSNanOperandFound_quiet(theNaN: Decimal128): Decimal128 {
-    verify("") { d128_isNAN(theNaN) }
+    verify("") { d128_isNaN(theNaN) }
     return d128_quieted(theNaN)
 }

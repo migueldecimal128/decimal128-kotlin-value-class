@@ -15,9 +15,9 @@ import com.decimal128.kotlin.internal.core.ctxNanOperand2_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
 import com.decimal128.kotlin.internal.core.d128_fromInt64
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
 import com.decimal128.kotlin.internal.core.d128_zero
@@ -55,20 +55,20 @@ internal fun d128_powr_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int, 
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     // powr(qNaN, y) and powr(x, qNaN) are qNaN; a signaling NaN signals invalid.
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
-    val xZero = d128_isZER(x)
-    val xInf = d128_isINF(x)
+    val xZero = d128_isZero(x)
+    val xInf = d128_isInfinite(x)
     if (d128_signFlag(x) && !xZero) {
         return powrInvalid(ctxnull) // x < 0, -inf included
     }
-    if (d128_isZER(y)) {
+    if (d128_isZero(y)) {
         // powr(+-0, +-0) and powr(+inf, +-0) are invalid; powr(x, +-0) is 1 for finite x > 0.
         return if (xZero || xInf) powrInvalid(ctxnull) else d128_fromInt64(1L)
     }
     val yNeg = d128_signFlag(y)
-    val yInf = d128_isINF(y)
+    val yInf = d128_isInfinite(y)
     if (xZero) {
         if (yNeg) {
             // powr(+-0, -inf) is +inf; powr(+-0, y) for finite y < 0 is +inf, a pole: divideByZero.

@@ -38,8 +38,8 @@ internal fun d128_compareTotal(x: Decimal128, y: Decimal128): Int {
 }
 
 internal fun d128_compareTotalMag(x: Decimal128, y: Decimal128): Int {
-    val xNaN = d128_isNAN(x)
-    val yNaN = d128_isNAN(y)
+    val xNaN = d128_isNaN(x)
+    val yNaN = d128_isNaN(y)
     if (!xNaN && !yNaN) {
         return compareTotalMagNonNaN(x, y)
     }
@@ -47,23 +47,23 @@ internal fun d128_compareTotalMag(x: Decimal128, y: Decimal128): Int {
 }
 
 private fun compareTotalMagNonNaN(x: Decimal128, y: Decimal128): Int {
-    if (d128_isFNZ(x) && d128_isFNZ(y)) {
+    if (d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y)) {
         return compareTotalMagFnzFnz(x, y)
     }
-    if (d128_isINF(x)) {
-        return if (d128_isINF(y)) 0 else 1
+    if (d128_isInfinite(x)) {
+        return if (d128_isInfinite(y)) 0 else 1
     }
-    if (d128_isINF(y)) {
+    if (d128_isInfinite(y)) {
         return -1
     }
     // No INF, no NaN. FNZ has greater magnitude than ZER.
-    if (d128_isFNZ(x)) {
+    if (d128_isFiniteNonzero(x)) {
         return 1
     }
-    if (d128_isFNZ(y)) {
+    if (d128_isFiniteNonzero(y)) {
         return -1
     }
-    verify("") { d128_isZER(x) && d128_isZER(y) }
+    verify("") { d128_isZero(x) && d128_isZero(y) }
     return cmpInt(d128_qExp(x), d128_qExp(y))
 }
 
@@ -85,8 +85,8 @@ private fun compareTotalMagNaN(x: Decimal128, y: Decimal128, xNaN: Boolean, yNaN
         return 1
     }
     // Both NaN. sNaN sorts after qNaN in the positive half.
-    val xSNAN = d128_isSNAN(x)
-    val ySNAN = d128_isSNAN(y)
+    val xSNAN = d128_isSignaling(x)
+    val ySNAN = d128_isSignaling(y)
     if (xSNAN != ySNAN) {
         return if (xSNAN) -1 else 1
     }

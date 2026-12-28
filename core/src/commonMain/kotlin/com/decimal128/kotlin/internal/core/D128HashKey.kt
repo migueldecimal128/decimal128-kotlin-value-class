@@ -62,7 +62,7 @@ internal value class HashKey(
 // `u64StripAllTrailingZeroDigits` (one word) or `strip_s128sc_128` (two words).
 internal fun d128_hashKey(x: Decimal128): HashKey {
     if (!d128_isFinite(x)) {
-        if (d128_isNAN(x)) {
+        if (d128_isNaN(x)) {
             return HashKey(0L, 0L, 0, HASHKEY_NAN)
         }
         return HashKey(0L, 0L, 0, HASHKEY_POS_INF + d128_signBit(x))

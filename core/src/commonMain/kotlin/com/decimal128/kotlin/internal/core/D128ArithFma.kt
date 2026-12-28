@@ -49,7 +49,7 @@ internal fun d128_fma_rnd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, r
     val prodSignFlag = d128_signFlag(x) != d128_signFlag(y)
     if (((prod.dw3 or prod.dw2) == 0L && ushr_64_64(prod.dw1, 48) == 0L) &&
         prodQExp >= -6176 && prodQExp <= 6111 &&
-        d128_isFIN(x) && d128_isFIN(y) && d128_isFIN(a)) {
+        d128_isFinite(x) && d128_isFinite(y) && d128_isFinite(a)) {
         val product = Decimal128(prodSignFlag, prodQExp, U128(prod.dw0, prod.dw1))
         return d128_add_rnd_ctxnull(product, a, rounding, ctxnull)
     }
@@ -79,7 +79,7 @@ internal fun d128_fma_tte(x: Decimal128, y: Decimal128, a: Decimal128): Decimal1
     val yh = d128_hi49(y)
     val al = a.ubdLo64
     val ah = d128_hi49(a)
-    if (!d128_bothFinite(x, y) || !d128_isFIN(a) || (xl or xh) == 0L || (yl or yh) == 0L || (al or ah) == 0L) {
+    if (!d128_bothFinite(x, y) || !d128_isFinite(a) || (xl or xh) == 0L || (yl or yh) == 0L || (al or ah) == 0L) {
         return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, null)
     }
     // The product, four words.
@@ -339,16 +339,16 @@ internal fun d128_fma_ctx(x: Decimal128, y: Decimal128, a: Decimal128, ctx: Cont
 
 internal fun fmaSlow_rnd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, prodHi: U128, prodLo: U128, rounding: Int, ctxnull: Context?): Decimal128 {
     // NaN dispatch first (sNaN priority across all three).
-    if (d128_isNAN(x) || d128_isNAN(y) || d128_isNAN(a)) {
+    if (d128_isNaN(x) || d128_isNaN(y) || d128_isNaN(a)) {
         return fmaNanOperand_ctxnull(x, y, a, ctxnull)
     }
 
     // a is INF (and not NaN).
-    if (d128_isINF(a)) {
-        if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+    if (d128_isInfinite(a)) {
+        if ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y))) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, MUL_ZERO_BY_INFINITY)
         }
-        if (d128_isINF(x) || d128_isINF(y)) {
+        if (d128_isInfinite(x) || d128_isInfinite(y)) {
             val prodSign = d128_signFlag(x) != d128_signFlag(y)
             if (prodSign != d128_signFlag(a)) {
                 return ctxSignalInvalidOperation_ctxnull(ctxnull, MAGNITUDE_SUBTRACTION_OF_INFINITIES)
@@ -358,17 +358,17 @@ internal fun fmaSlow_rnd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, pr
     }
 
     // a is FIN past this point. Product is 0*INF or INF*0: invalid-op NaN.
-    if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+    if ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y))) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, MUL_ZERO_BY_INFINITY)
     }
 
     // Product is zero.
-    if (d128_isZER(x) || d128_isZER(y)) {
+    if (d128_isZero(x) || d128_isZero(y)) {
         return fmaZeroProd_ctxnull(x, y, a, rounding, ctxnull)
     }
 
     // Product is infinite.
-    if (d128_isINF(x) || d128_isINF(y)) {
+    if (d128_isInfinite(x) || d128_isInfinite(y)) {
         val prodSign = d128_signFlag(x) != d128_signFlag(y)
         return fmaInfProdCtx(prodSign, a)
     }
@@ -377,7 +377,7 @@ internal fun fmaSlow_rnd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, pr
     val prodSign = d128_signFlag(x) != d128_signFlag(y)
     val prodQ = d128_qExp(x) + d128_qExp(y)
 
-    if (d128_isZER(a)) {
+    if (d128_isZero(a)) {
         return fmaFnzFnzZer_ctxnull(prodSign, prodQ, prodHi, prodLo, a, rounding, ctxnull)
     }
 
@@ -398,13 +398,13 @@ internal fun fmaSlow_rnd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, pr
 // raised if the product would have been 0*INF, even when a NaN is being
 // propagated.
 private fun fmaNanOperand_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, ctxnull: Context?): Decimal128 {
-    val hasSNAN = d128_isSNAN(x) || d128_isSNAN(y) || d128_isSNAN(a)
+    val hasSNAN = d128_isSignaling(x) || d128_isSignaling(y) || d128_isSignaling(a)
 
     val pickedNaN: Decimal128
     if (hasSNAN) {
-        pickedNaN = if (d128_isSNAN(x)) x else (if (d128_isSNAN(y)) y else a)
+        pickedNaN = if (d128_isSignaling(x)) x else (if (d128_isSignaling(y)) y else a)
     } else {
-        pickedNaN = if (d128_isNAN(x)) x else (if (d128_isNAN(y)) y else a)
+        pickedNaN = if (d128_isNaN(x)) x else (if (d128_isNaN(y)) y else a)
     }
 
     val quieted = d128_quieted(pickedNaN)
@@ -414,9 +414,9 @@ private fun fmaNanOperand_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, c
     }
 
     // No sNaN, but if the NaN came from `a` AND product is 0*INF, signal.
-    val aIsTheOnlyNaN = !d128_isNAN(x) && !d128_isNAN(y) && d128_isNAN(a)
+    val aIsTheOnlyNaN = !d128_isNaN(x) && !d128_isNaN(y) && d128_isNaN(a)
     if (aIsTheOnlyNaN) {
-        if ((d128_isZER(x) && d128_isINF(y)) || (d128_isINF(x) && d128_isZER(y))) {
+        if ((d128_isZero(x) && d128_isInfinite(y)) || (d128_isInfinite(x) && d128_isZero(y))) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, MUL_ZERO_BY_INFINITY, quieted)
         }
     }
@@ -429,7 +429,7 @@ private fun fmaZeroProd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, rou
     val prodSign = d128_signFlag(x) != d128_signFlag(y)
     val prodQ = d128_qExp(x) + d128_qExp(y)
 
-    if (d128_isZER(a)) {
+    if (d128_isZero(a)) {
         val fmaSign: Boolean
         if (prodSign == d128_signFlag(a)) {
             fmaSign = prodSign
@@ -449,7 +449,7 @@ private fun fmaZeroProd_ctxnull(x: Decimal128, y: Decimal128, a: Decimal128, rou
 // Product is infinite. a is FIN. The product dominates; result is the
 // signed infinity.
 private fun fmaInfProdCtx(infSign: Boolean, a: Decimal128): Decimal128 {
-    verify("") { !d128_isNAN(a) && d128_isFIN(a) }
+    verify("") { !d128_isNaN(a) && d128_isFinite(a) }
     return d128_infinity(infSign)
 }
 
@@ -459,7 +459,7 @@ private fun fmaFnzFnzZer_ctxnull(prodSign: Boolean, prodQ: Int, prodHi: U128, pr
     val prodU256 = U256(prodLo.dw0, prodLo.dw1, prodHi.dw0, prodHi.dw1)
     // Round the product first (handles out-of-range qExp and >34 digits).
     val productD128 = finalize_256_ctxnull(prodSign, prodQ, prodU256, RESIDUE_EXACT, rounding, ctxnull)
-    if (d128_isFIN(productD128) && !d128_isZER(productD128)) {
+    if (d128_isFinite(productD128) && !d128_isZero(productD128)) {
         return preferMinimumQExp_exact(productD128, d128_qExp(a))
     }
     return productD128

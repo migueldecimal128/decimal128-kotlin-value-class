@@ -117,18 +117,18 @@ internal fun d128_subtract_slow_rnd_ctxnull(x: Decimal128, y: Decimal128, roundi
         }
     }
     // The NaN, non-finite, zero and general cases.
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
     val yNegSign = !d128_signFlag(y)
-    if (d128_isNonFinite(x) || d128_isNonFinite(y) || d128_isZER(x) || d128_isZER(y)) {
+    if (d128_isNotFinite(x) || d128_isNotFinite(y) || d128_isZero(x) || d128_isZero(y)) {
         return d128_add_slow_rnd_ctxnull(x, yNegSign, y, rounding, ctxnull)
     }
     return addFnzFnz_rnd_ctxnull(x, yNegSign, y, rounding, ctxnull)
 }
 
 internal fun subMagUnalignedFnzFnz_rnd_ctxnull(zSign: Boolean, m: Decimal128, s: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    verify("") { d128_isFNZ(m) && d128_isFNZ(s) }
+    verify("") { d128_isFiniteNonzero(m) && d128_isFiniteNonzero(s) }
     verify("") { d128_qExp(m) != d128_qExp(s) }
     verify("") { cmpMagFnzFnz(m, s) > 0 }
     val mQ = d128_qExp(m)

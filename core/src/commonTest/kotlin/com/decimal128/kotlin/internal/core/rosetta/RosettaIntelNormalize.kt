@@ -8,8 +8,8 @@ import com.decimal128.kotlin.internal.core.Comparison754.CMP754_EQ
 import com.decimal128.kotlin.internal.core.Comparison754.CMP754_LT
 import com.decimal128.kotlin.internal.core.d128_bitwiseEQ
 import com.decimal128.kotlin.internal.core.d128_fromInt64
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isSNAN
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isSignaling
 import com.decimal128.kotlin.internal.core.d128_quieted
 import com.decimal128.kotlin.internal.core.d128_comparePartial
 import com.decimal128.kotlin.internal.core.d128_quantumInt_ctxnull
@@ -24,7 +24,7 @@ object RosettaIntelNormalize {
     // `expected` actually equaling Intel's pick, so non-divergent cases pass
     // through untouched.
     fun nanBinary(op1: Decimal128, op2: Decimal128, expected: Decimal128): Decimal128 {
-        if (!(d128_isNAN(expected) && d128_isNAN(op1) && d128_isNAN(op2))) {
+        if (!(d128_isNaN(expected) && d128_isNaN(op1) && d128_isNaN(op2))) {
             return expected
         }
 
@@ -34,10 +34,10 @@ object RosettaIntelNormalize {
         }
 
         // GDAS: sNaN-prefers, quieted in place.
-        if (d128_isSNAN(op1)) {
+        if (d128_isSignaling(op1)) {
             return d128_quieted(op1)
         }
-        if (d128_isSNAN(op2)) {
+        if (d128_isSignaling(op2)) {
             return d128_quieted(op2)
         }
         return d128_quieted(op1)
@@ -46,10 +46,10 @@ object RosettaIntelNormalize {
     // Ternary (fma) NaN payload: Intel first-NaN-wins → GDAS sNaN-prefers,
     // scanning op1, op2, op3 left to right.
     fun nanTernary(op1: Decimal128, op2: Decimal128, op3: Decimal128, expected: Decimal128): Decimal128 {
-        if (!d128_isNAN(expected)) {
+        if (!d128_isNaN(expected)) {
             return expected
         }
-        val anyNaN = d128_isNAN(op1) || d128_isNAN(op2) || d128_isNAN(op3)
+        val anyNaN = d128_isNaN(op1) || d128_isNaN(op2) || d128_isNaN(op3)
         if (!anyNaN) {
             return expected
         }
@@ -57,10 +57,10 @@ object RosettaIntelNormalize {
         // first-NaN-wins: select the operand (default op3, override bottom-up so
         // op1 wins), then quiet only the chosen one.
         var src = op3
-        if (d128_isNAN(op2)) {
+        if (d128_isNaN(op2)) {
             src = op2
         }
-        if (d128_isNAN(op1)) {
+        if (d128_isNaN(op1)) {
             src = op1
         }
         val intelChoice = d128_quieted(src)
@@ -68,19 +68,19 @@ object RosettaIntelNormalize {
             return expected
         }
 
-        if (d128_isSNAN(op1)) {
+        if (d128_isSignaling(op1)) {
             return d128_quieted(op1)
         }
-        if (d128_isSNAN(op2)) {
+        if (d128_isSignaling(op2)) {
             return d128_quieted(op2)
         }
-        if (d128_isSNAN(op3)) {
+        if (d128_isSignaling(op3)) {
             return d128_quieted(op3)
         }
-        if (d128_isNAN(op1)) {
+        if (d128_isNaN(op1)) {
             return d128_quieted(op1)
         }
-        if (d128_isNAN(op2)) {
+        if (d128_isNaN(op2)) {
             return d128_quieted(op2)
         }
         return d128_quieted(op3)
@@ -117,14 +117,14 @@ object RosettaIntelNormalize {
     // operand. (B) equal-value, different-cohort tie on finite nonzero operands →
     // recompute GDAS's sign-asymmetric cohort pick.
     fun number(op1: Decimal128, op2: Decimal128, expected: Decimal128, isMax: Boolean): Decimal128 {
-        val xNaN = d128_isNAN(op1)
-        val yNaN = d128_isNAN(op2)
+        val xNaN = d128_isNaN(op1)
+        val yNaN = d128_isNaN(op2)
 
-        if (xNaN != yNaN && d128_isNAN(expected)) {
-            if (xNaN && d128_isSNAN(op1)) {
+        if (xNaN != yNaN && d128_isNaN(expected)) {
+            if (xNaN && d128_isSignaling(op1)) {
                 return op2
             }
-            if (yNaN && d128_isSNAN(op2)) {
+            if (yNaN && d128_isSignaling(op2)) {
                 return op1
             }
         }

@@ -25,7 +25,7 @@ private class TC256(
 }
 
 private fun render256(d: Decimal128): String {
-    if (d128_isINF(d)) {
+    if (d128_isInfinite(d)) {
         return (if (d128_signFlag(d)) "-" else "") + "Infinity"
     }
     val c = d128_u128(d)

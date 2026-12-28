@@ -12,10 +12,10 @@ import com.decimal128.kotlin.internal.core.ROUND_TOWARD_ZERO
 import com.decimal128.kotlin.internal.core.ctxNanOperand1_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
 import com.decimal128.kotlin.internal.core.d128_stripTrailingZeros
@@ -66,8 +66,8 @@ internal fun d128_rSqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
         val t = d128_rSqrt_rnd_ctxnull(x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isFIN(x)) {
-        if (d128_isZER(x)) {
+    if (d128_isFinite(x)) {
+        if (d128_isZero(x)) {
             // rSqrt(+-0) = +-inf, a pole: divideByZero (IEEE 754-2019 9.2.1).
             return ctxSignalDivByZero_ctxnull(ctxnull, d128_signFlag(x))
         }
@@ -76,10 +76,10 @@ internal fun d128_rSqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
         }
         return rSqrtFnz(x, rounding, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    verify("") { d128_isINF(x) }
+    verify("") { d128_isInfinite(x) }
     if (d128_signFlag(x)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, SQUARE_ROOT_OF_NEG_INFINITY)
     }

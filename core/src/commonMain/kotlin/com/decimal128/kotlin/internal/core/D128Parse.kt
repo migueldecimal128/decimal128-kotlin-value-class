@@ -66,7 +66,7 @@ internal fun d128_parse_ctxnull(s: String, ctxnull: Context?): Decimal128? {
     if (r.status == SUCCESS) {
         return r.value
     }
-    verify("") { d128_isNAN(r.value) }
+    verify("") { d128_isNaN(r.value) }
     ctxSignalInvalidOperation_ctxnull(ctxnull, PARSE_MALFORMED)
     return null
 }

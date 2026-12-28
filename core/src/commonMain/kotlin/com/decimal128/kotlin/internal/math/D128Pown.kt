@@ -18,11 +18,11 @@ import com.decimal128.kotlin.internal.core.ctxSignalDivByZero_ctxnull
 import com.decimal128.kotlin.internal.core.d128_divide_rnd_ctxnull
 import com.decimal128.kotlin.internal.core.d128_fromInt64
 import com.decimal128.kotlin.internal.core.d128_infinity
-import com.decimal128.kotlin.internal.core.d128_isFIN
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isQNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isFinite
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isQuietNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
 import com.decimal128.kotlin.internal.core.d128_square_rnd_ctxnull
@@ -247,14 +247,14 @@ internal fun d128_pown_rnd_ctxnull(x: Decimal128, n: Int, rounding: Int, ctxnull
         val t = d128_pown_rnd_ctxnull(x, n, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         // pown(x, 0) is 1 unless x is a signaling NaN (IEEE 754-2019 §9.2).
-        if (n == 0 && d128_isQNAN(x)) {
+        if (n == 0 && d128_isQuietNaN(x)) {
             return d128_fromInt64(1L)
         }
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    if (d128_isFIN(x) && !d128_isZER(x)) {
+    if (d128_isFinite(x) && !d128_isZero(x)) {
         // One correctly rounded operation, whose preferred exponent is pown's
         // n * Q(x): the same result as the evaluation below, without it.
         when (n) {
@@ -272,7 +272,7 @@ internal fun d128_pown_rnd_ctxnull(x: Decimal128, n: Int, rounding: Int, ctxnull
     }
     val r = multiPrecisionPown128(unpackedFromD128(x), n.toLong())
     if (r.value.kind == UNPACKED_INFINITY) {
-        if (!d128_isINF(x)) {
+        if (!d128_isInfinite(x)) {
             return ctxSignalDivByZero_ctxnull(ctxnull, r.value.negative) // 0^(n<0)
         }
         return d128_infinity(r.value.negative) // inf^(n>0)

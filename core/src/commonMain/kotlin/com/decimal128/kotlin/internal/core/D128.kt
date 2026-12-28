@@ -110,68 +110,64 @@ internal fun d128_sciExp(x: Decimal128): Int {
 
 // ----- Predicates -----
 
-internal fun d128_isNegative(x: Decimal128): Boolean {
+internal fun d128_isSignMinus(x: Decimal128): Boolean {
     return d128_signFlag(x)
 }
 
 // Whether `x` is infinite or NaN.
-internal fun d128_isNonFinite(x: Decimal128): Boolean {
+internal fun d128_isNotFinite(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 60) == 7L
 }
 
 internal fun d128_isFinite(x: Decimal128): Boolean {
-    return ushr_64_64(x.ubdHi64, 60) != 7L
-}
-
-internal fun d128_isFIN(x: Decimal128): Boolean {
     val hi64 = x.ubdHi64
     val top4 = ushr_64_64(hi64, 60)
     return top4 != 7L
 }
 
 // Whether `x` is zero: a finite value whose coefficient is zero.
-internal fun d128_isZER(x: Decimal128): Boolean {
+internal fun d128_isZero(x: Decimal128): Boolean {
     return ((x.ubdHi64 shl 15) or x.ubdLo64) == 0L
 }
 
-internal fun d128_isNotZER(x: Decimal128): Boolean {
+internal fun d128_isNotZero(x: Decimal128): Boolean {
     return ((x.ubdHi64 shl 15) or x.ubdLo64) != 0L
 }
 
-internal fun d128_isFNZ(x: Decimal128): Boolean {
-    return d128_isFinite(x) && !d128_isZER(x)
+internal fun d128_isFiniteNonzero(x: Decimal128): Boolean {
+    return d128_isFinite(x) && !d128_isZero(x)
 }
 
-internal fun d128_isINF(x: Decimal128): Boolean {
+internal fun d128_isInfinite(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 59) == 14L
 }
 
-internal fun d128_isNAN(x: Decimal128): Boolean {
+internal fun d128_isNaN(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 59) == 15L
 }
 
-internal fun d128_isNotNAN(x: Decimal128): Boolean {
+internal fun d128_isNotNaN(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 59) != 15L
 }
 
-internal fun d128_isQNAN(x: Decimal128): Boolean {
+internal fun d128_isQuietNaN(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 58) == 30L
 }
 
-internal fun d128_isSNAN(x: Decimal128): Boolean {
+internal fun d128_isSignaling(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 58) == 31L
 }
 
-internal fun d128_isNotSNAN(x: Decimal128): Boolean {
+internal fun d128_isNotSignaling(x: Decimal128): Boolean {
     return ushr_64_64(x.ubdHi64, 58) != 31L
 }
 
 internal fun d128_isSubnormal(x: Decimal128): Boolean {
-    return d128_isFNZ(x) && d128_sciExp(x) < -6143
+    return d128_isFiniteNonzero(x) && d128_sciExp(x) < -6143
 }
 
 internal fun d128_isNormal(x: Decimal128): Boolean {
-    return d128_isFNZ(x) && d128_sciExp(x) >= -6143
+    return d128_isFiniteNonzero(x) && d128_sciExp(x) >= -6143
 }
 
 // Whether x is a canonical encoding (IEEE 754-2019 Section 3.5.2).
@@ -180,7 +176,7 @@ internal fun d128_isCanonical(x: Decimal128): Boolean {
 }
 
 internal fun d128_bothFinite(x: Decimal128, y: Decimal128): Boolean {
-    return d128_isFIN(x) && d128_isFIN(y)
+    return d128_isFinite(x) && d128_isFinite(y)
 }
 
 // IEEE 754-2019 §5.7.2 class codes returned by d128_ieeeClass. These are the
@@ -197,22 +193,22 @@ internal const val CLASS_POSITIVE_NORMAL = 8
 internal const val CLASS_POSITIVE_INFINITY = 9
 
 internal fun d128_ieeeClass(x: Decimal128): Int {
-    if (d128_isSNAN(x)) {
+    if (d128_isSignaling(x)) {
         return CLASS_SIGNALING_NAN
     }
-    if (d128_isQNAN(x)) {
+    if (d128_isQuietNaN(x)) {
         return CLASS_QUIET_NAN
     }
-    if (d128_isINF(x)) {
-        return if (d128_isNegative(x)) CLASS_NEGATIVE_INFINITY else CLASS_POSITIVE_INFINITY
+    if (d128_isInfinite(x)) {
+        return if (d128_isSignMinus(x)) CLASS_NEGATIVE_INFINITY else CLASS_POSITIVE_INFINITY
     }
-    if (d128_isZER(x)) {
-        return if (d128_isNegative(x)) CLASS_NEGATIVE_ZERO else CLASS_POSITIVE_ZERO
+    if (d128_isZero(x)) {
+        return if (d128_isSignMinus(x)) CLASS_NEGATIVE_ZERO else CLASS_POSITIVE_ZERO
     }
     if (d128_isSubnormal(x)) {
-        return if (d128_isNegative(x)) CLASS_NEGATIVE_SUBNORMAL else CLASS_POSITIVE_SUBNORMAL
+        return if (d128_isSignMinus(x)) CLASS_NEGATIVE_SUBNORMAL else CLASS_POSITIVE_SUBNORMAL
     }
-    return if (d128_isNegative(x)) CLASS_NEGATIVE_NORMAL else CLASS_POSITIVE_NORMAL
+    return if (d128_isSignMinus(x)) CLASS_NEGATIVE_NORMAL else CLASS_POSITIVE_NORMAL
 }
 
 // ----- Non-finite factories -----
@@ -255,7 +251,7 @@ internal val D128_POS_INFINITY: Decimal128 = d128_infinity(false)
 internal val D128_NEG_INFINITY: Decimal128 = d128_infinity(true)
 
 internal fun d128_nanPayload(x: Decimal128): U128 {
-    if (!d128_isNAN(x)) {
+    if (!d128_isNaN(x)) {
         return U128(0, 0)
     }
     val ubdHi = x.ubdHi64
@@ -268,7 +264,7 @@ internal fun d128_nanPayload(x: Decimal128): U128 {
 }
 
 internal fun d128_quieted(x: Decimal128): Decimal128 {
-    verify("") { d128_isNAN(x) }
+    verify("") { d128_isNaN(x) }
     return Decimal128(x.ubdLo64, x.ubdHi64 and (1L shl 58).inv())
 }
 

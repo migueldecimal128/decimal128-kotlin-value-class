@@ -10,7 +10,7 @@ import com.decimal128.kotlin.internal.core.d128_divide_tte
 import com.decimal128.kotlin.internal.core.d128_fromInt64
 import com.decimal128.kotlin.internal.core.d128_isGreater
 import com.decimal128.kotlin.internal.core.d128_isLess
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_multiply_tte
 import com.decimal128.kotlin.internal.core.d128_negate
 import com.decimal128.kotlin.internal.core.d128_parse
@@ -51,7 +51,7 @@ internal fun d128_effectiveAnnualRate_tte(nominalRate: Decimal128, timesPerYear:
 // Fixed-rate mortgage / annuity payment: PV * r * (1+r)^n / ((1+r)^n - 1).
 // r = 0 -> PV / n (interest-free loan).
 internal fun d128_mortgagePayment_tte(principal: Decimal128, periodicRate: Decimal128, numPayments: Int): Decimal128 {
-    if (d128_isZER(periodicRate)) {
+    if (d128_isZero(periodicRate)) {
         return d128_divide_tte(principal, d128_fromInt64(numPayments.toLong()))
     }
     val factor = d128_compound_tte(periodicRate, numPayments) // (1+r)^n
@@ -94,7 +94,7 @@ internal fun d128_amortizationSchedule_tte(principal: Decimal128, periodicRate: 
 
 // Present value of an ordinary annuity: PMT * (1 - (1+r)^-n) / r. r = 0 -> PMT * n.
 internal fun d128_presentValueAnnuity_tte(payment: Decimal128, periodicRate: Decimal128, numPeriods: Int): Decimal128 {
-    if (d128_isZER(periodicRate)) {
+    if (d128_isZero(periodicRate)) {
         return d128_multiply_tte(payment, d128_fromInt64(numPeriods.toLong()))
     }
     val discount = d128_divide_tte(FIN_ONE, d128_compound_tte(periodicRate, numPeriods))
@@ -104,7 +104,7 @@ internal fun d128_presentValueAnnuity_tte(payment: Decimal128, periodicRate: Dec
 
 // Future value of an ordinary annuity: PMT * ((1+r)^n - 1) / r. r = 0 -> PMT * n.
 internal fun d128_futureValueAnnuity_tte(payment: Decimal128, periodicRate: Decimal128, numPeriods: Int): Decimal128 {
-    if (d128_isZER(periodicRate)) {
+    if (d128_isZero(periodicRate)) {
         return d128_multiply_tte(payment, d128_fromInt64(numPeriods.toLong()))
     }
     val growth = d128_subtract_tte(d128_compound_tte(periodicRate, numPeriods), FIN_ONE)
@@ -167,7 +167,7 @@ internal fun d128_irr_tte(cashFlows: List<Decimal128>, guess: Decimal128, tolera
             divisor = d128_multiply_tte(divisor, onePlusR)
             t += 1
         }
-        if (d128_isZER(npvDeriv)) {
+        if (d128_isZero(npvDeriv)) {
             return D128_QNAN0
         }
         val step = d128_divide_tte(npvVal, npvDeriv)
@@ -197,7 +197,7 @@ internal fun d128_mirr_tte(cashFlows: List<Decimal128>, financeRate: Decimal128,
         }
         t += 1
     }
-    verify("mirr: no negative cash flows found") { !d128_isZER(pvNeg) }
+    verify("mirr: no negative cash flows found") { !d128_isZero(pvNeg) }
     val ratio = d128_divide_tte(fvPos, d128_negate(pvNeg))
     return d128_subtract_tte(d128_rootn_tte(ratio, n - 1), FIN_ONE)
 }

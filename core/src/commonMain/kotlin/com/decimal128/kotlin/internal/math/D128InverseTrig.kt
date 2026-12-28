@@ -13,9 +13,9 @@ import com.decimal128.kotlin.internal.core.ctxNanOperand1_ctxnull
 import com.decimal128.kotlin.internal.core.ctxNanOperand2_ctxnull
 import com.decimal128.kotlin.internal.core.ctxSignalInvalidOperation_ctxnull
 import com.decimal128.kotlin.internal.core.d128_fromInt64QExp_ctxnull
-import com.decimal128.kotlin.internal.core.d128_isINF
-import com.decimal128.kotlin.internal.core.d128_isNAN
-import com.decimal128.kotlin.internal.core.d128_isZER
+import com.decimal128.kotlin.internal.core.d128_isInfinite
+import com.decimal128.kotlin.internal.core.d128_isNaN
+import com.decimal128.kotlin.internal.core.d128_isZero
 import com.decimal128.kotlin.internal.core.d128_qExp
 import com.decimal128.kotlin.internal.core.d128_signFlag
 import com.decimal128.kotlin.internal.core.d128_u128
@@ -207,14 +207,14 @@ private fun arcTangent(pi: Boolean, x: Decimal128, rounding: Int, ctxnull: Conte
         val t = arcTangent(pi, x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
     val neg = d128_signFlag(x)
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return if (pi) exact(neg, 5L, -1, ctxnull) else halfPi(neg, rounding, ctxnull) // 9.2.1
     }
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         return d128_zero(neg, 0)
     }
     val cx = d128_u128(x)
@@ -238,14 +238,14 @@ private fun arcSineCosine(acos: Boolean, pi: Boolean, x: Decimal128, rounding: I
         val t = arcSineCosine(acos, pi, x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return ctxSignalInvalidOperation_ctxnull(ctxnull, OUTSIDE_DOMAIN, D128_QNAN0)
     }
     val neg = d128_signFlag(x)
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         if (!acos) {
             return d128_zero(neg, 0)
         }
@@ -317,15 +317,15 @@ private fun arcTangent2(pi: Boolean, y: Decimal128, x: Decimal128, rounding: Int
         val t = arcTangent2(pi, y, x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
-    if (d128_isNAN(y) || d128_isNAN(x)) {
+    if (d128_isNaN(y) || d128_isNaN(x)) {
         return ctxNanOperand2_ctxnull(ctxnull, y, x)
     }
     val neg = d128_signFlag(y)
     val left = d128_signFlag(x)
-    val yinf = d128_isINF(y)
-    val xinf = d128_isINF(x)
-    val yzero = !yinf && d128_isZER(y)
-    val xzero = !xinf && d128_isZER(x)
+    val yinf = d128_isInfinite(y)
+    val xinf = d128_isInfinite(x)
+    val yzero = !yinf && d128_isZero(y)
+    val xzero = !xinf && d128_isZero(x)
     // 9.2.1's special cases: constants, inexact unless 0 in radians, exact in half-revolutions
     if (yzero) {
         if (!left) {

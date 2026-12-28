@@ -439,11 +439,11 @@ internal fun d128_add_slow_rnd_ctxnull(x: Decimal128, ySign: Boolean, y: Decimal
         val resultQExpAndSignBit = d128_qExpAndSignBit(x) xor (if (ds.swap) 1L else 0L)
         return Decimal128(resultQExpAndSignBit, U128(ds.diffDw0, ds.diffDw1))
     }
-    if (d128_isNonFinite(x) || d128_isNonFinite(y)) {
+    if (d128_isNotFinite(x) || d128_isNotFinite(y)) {
         return addNonFinite_rnd_ctx_internal_ctxnull(x, ySign, y, ctxnull)
     }
-    if (d128_isZER(x)) {
-        if (d128_isZER(y)) {
+    if (d128_isZero(x)) {
+        if (d128_isZero(y)) {
             val resultSign =
                 (d128_signFlag(x) && ySign)
                 || (d128_signFlag(x) != ySign && rounding == ROUND_TOWARD_NEGATIVE)
@@ -451,7 +451,7 @@ internal fun d128_add_slow_rnd_ctxnull(x: Decimal128, ySign: Boolean, y: Decimal
         }
         return preferMinimumQExp_exact_internal(ySign, y, d128_qExp(x))
     }
-    if (d128_isZER(y)) {
+    if (d128_isZero(y)) {
         return preferMinimumQExp_exact_internal(d128_signFlag(x), x, d128_qExp(y))
     }
     return addFnzFnz_rnd_ctxnull(x, ySign, y, rounding, ctxnull)
@@ -579,15 +579,15 @@ private fun addFnzFnzUnalignedUnlikeSign_rnd_ctxnull(x: Decimal128, ySign: Boole
 }
 
 private fun addNonFinite_rnd_ctxnull(x: Decimal128, y: Decimal128, ctxnull: Context?): Decimal128 {
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
     // at least one is Infinite
-    verify("") { d128_isINF(x) || d128_isINF(y) }
-    if (d128_isFIN(x)) {
+    verify("") { d128_isInfinite(x) || d128_isInfinite(y) }
+    if (d128_isFinite(x)) {
         return y
     }
-    if (d128_isFIN(y)) {
+    if (d128_isFinite(y)) {
         return x
     }
     if (d128_signFlag(x) == d128_signFlag(y)) {
@@ -597,19 +597,19 @@ private fun addNonFinite_rnd_ctxnull(x: Decimal128, y: Decimal128, ctxnull: Cont
 }
 
 private fun addNonFinite_rnd_ctx_internal_ctxnull(x: Decimal128, ySign: Boolean, y: Decimal128, ctxnull: Context?): Decimal128 {
-    if (d128_isNAN(x) || d128_isNAN(y)) {
+    if (d128_isNaN(x) || d128_isNaN(y)) {
         return ctxNanOperand2_ctxnull(ctxnull, x, y)
     }
     // at least one is Infinite
-    verify("") { d128_isINF(x) || d128_isINF(y) }
-    if (d128_isFIN(x)) {
+    verify("") { d128_isInfinite(x) || d128_isInfinite(y) }
+    if (d128_isFinite(x)) {
         if (ySign == d128_signFlag(y)) {
             return y
         } else {
             return d128_negate(y)
         }
     }
-    if (d128_isFIN(y)) {
+    if (d128_isFinite(y)) {
         return x
     }
     if (d128_signFlag(x) == ySign) {

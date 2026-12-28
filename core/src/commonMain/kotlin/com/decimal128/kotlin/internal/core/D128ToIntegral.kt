@@ -168,15 +168,15 @@ internal fun roundToIntegral128_ctxnull(x: Decimal128, rounding: Int, ctxnull: C
         round05Up_mergeFlags_ctxnull(tz.flags, ctxnull)
         return r
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return ctxNanOperand1_ctxnull(ctxnull, x)
     }
     // Infinities and already-integral finites (qExp >= 0) unchanged.
-    if (!d128_isFIN(x) || d128_qExp(x) >= 0) {
+    if (!d128_isFinite(x) || d128_qExp(x) >= 0) {
         return x
     }
     val xSign = d128_signFlag(x)
-    if (d128_isZER(x)) {
+    if (d128_isZero(x)) {
         return d128_zero(xSign, 0)
     }
 
@@ -311,7 +311,7 @@ internal fun d128ConvertToInt64_ctxnull(x: Decimal128, rounding: Int, suppressIn
         round05Up_mergeFlags_ctxnull(c05.flags, ctxnull)
         return r
     }
-    if (d128_isFIN(x)) {
+    if (d128_isFinite(x)) {
         // signMask is 0 (positive) or -1 (negative): (u ^ signMask) - signMask
         // negates u iff sign was set.
         val signMask = d128_signMask(x).toLong()
@@ -319,7 +319,7 @@ internal fun d128ConvertToInt64_ctxnull(x: Decimal128, rounding: Int, suppressIn
         val qExp = d128_qExp(x)
         val dw0 = x.ubdLo64
 
-        if (d128_isZER(x)) {
+        if (d128_isZero(x)) {
             return 0
         }
 
@@ -434,7 +434,7 @@ internal fun d128_fitsUInt64(x: Decimal128): Boolean {
     if (!d128_isFinite(x)) {
         return false
     }
-    val nonNegative = (d128_isZER(x) || !d128_isNegative(x))
+    val nonNegative = (d128_isZero(x) || !d128_isSignMinus(x))
     // UInt64.max = all bits set; d128_fromUInt64 treats its Long arg as unsigned.
     val hi = d128_fromUInt64(-1L)
     return (nonNegative && d128_isLessEqual(x, hi))

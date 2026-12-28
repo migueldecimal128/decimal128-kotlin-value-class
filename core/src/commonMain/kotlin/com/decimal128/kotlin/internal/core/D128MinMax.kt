@@ -62,7 +62,7 @@ private const val MIN_MAG_NUM_OP = MAG_MASK or NUM_MASK
 private const val MAX_MAG_NUM_OP = MAX_MASK or MAG_MASK or NUM_MASK
 
 private fun minMaxImpl(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
-    if (!d128_isNAN(x) && !d128_isNAN(y)) {
+    if (!d128_isNaN(x) && !d128_isNaN(y)) {
         return minMaxNonNaN(x, y, op)
     }
     return minMaxNaN(x, y, op)
@@ -84,17 +84,17 @@ private fun minMaxNonNaN(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
 }
 
 private fun minMaxNaN(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
-    verify("") { d128_isNAN(x) || d128_isNAN(y) }
+    verify("") { d128_isNaN(x) || d128_isNaN(y) }
     if ((op and NUM_MASK) != 0) {
         // numeric variant: NaN treated as missing operand
-        if (!d128_isNAN(x)) {
-            if (d128_isSNAN(y)) {
+        if (!d128_isNaN(x)) {
+            if (d128_isSignaling(y)) {
                 signalInvalidCompare_quiet()
             }
             return x
         }
-        if (!d128_isNAN(y)) {
-            if (d128_isSNAN(x)) {
+        if (!d128_isNaN(y)) {
+            if (d128_isSignaling(x)) {
                 signalInvalidCompare_quiet()
             }
             return y
@@ -105,14 +105,14 @@ private fun minMaxNaN(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
 }
 
 private fun propagateNaN(x: Decimal128, y: Decimal128): Decimal128 {
-    verify("") { d128_isNAN(x) || d128_isNAN(y) }
-    if (d128_isSNAN(x)) {
+    verify("") { d128_isNaN(x) || d128_isNaN(y) }
+    if (d128_isSignaling(x)) {
         return d128_quieted(x)
     }
-    if (d128_isSNAN(y)) {
+    if (d128_isSignaling(y)) {
         return d128_quieted(y)
     }
-    if (d128_isNAN(x)) {
+    if (d128_isNaN(x)) {
         return d128_quieted(x)
     }
     return d128_quieted(y)
@@ -121,15 +121,15 @@ private fun propagateNaN(x: Decimal128, y: Decimal128): Decimal128 {
 // Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
 // Treats +0 == -0. Cohort differences yield 0.
 private fun compareNumericSigned(x: Decimal128, y: Decimal128): Int {
-    verify("") { !d128_isNAN(x) && !d128_isNAN(y) }
+    verify("") { !d128_isNaN(x) && !d128_isNaN(y) }
     if (d128_bothFinite(x, y)) {
-        if (d128_isZER(x) && d128_isZER(y)) {
+        if (d128_isZero(x) && d128_isZero(y)) {
             return 0
         }
-        if (d128_isZER(x)) {
+        if (d128_isZero(x)) {
             return if (d128_signFlag(y)) 1 else -1
         }
-        if (d128_isZER(y)) {
+        if (d128_isZero(y)) {
             return if (d128_signFlag(x)) -1 else 1
         }
         val xSignFlag = d128_signFlag(x)
@@ -139,13 +139,13 @@ private fun compareNumericSigned(x: Decimal128, y: Decimal128): Int {
         val cmpMag = cmpMagFnzFnz(x, y)
         return if (xSignFlag) -cmpMag else cmpMag
     }
-    if (d128_isINF(x) && d128_isINF(y)) {
+    if (d128_isInfinite(x) && d128_isInfinite(y)) {
         if (d128_signFlag(x) == d128_signFlag(y)) {
             return 0
         }
         return if (d128_signFlag(x)) -1 else 1
     }
-    if (d128_isINF(x)) {
+    if (d128_isInfinite(x)) {
         return if (d128_signFlag(x)) -1 else 1
     }
     return if (d128_signFlag(y)) 1 else -1
@@ -153,13 +153,13 @@ private fun compareNumericSigned(x: Decimal128, y: Decimal128): Int {
 
 // Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
 private fun compareNumericMagnitude(x: Decimal128, y: Decimal128): Int {
-    verify("") { !d128_isNAN(x) && !d128_isNAN(y) }
-    if (d128_isFNZ(x) && d128_isFNZ(y)) {
+    verify("") { !d128_isNaN(x) && !d128_isNaN(y) }
+    if (d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y)) {
         return cmpMagFnzFnz(x, y)
     }
-    val xInf = if (d128_isINF(x)) 1 else 0
-    val yInf = if (d128_isINF(y)) 1 else 0
-    val xZer = if (d128_isZER(x)) 1 else 0
-    val yZer = if (d128_isZER(y)) 1 else 0
+    val xInf = if (d128_isInfinite(x)) 1 else 0
+    val yInf = if (d128_isInfinite(y)) 1 else 0
+    val xZer = if (d128_isZero(x)) 1 else 0
+    val yZer = if (d128_isZero(y)) 1 else 0
     return (xInf - yInf) or (yZer - xZer)
 }

@@ -79,7 +79,7 @@ internal fun d128_fma_tte(x: Decimal128, y: Decimal128, a: Decimal128): Decimal1
     val yh = d128_hi49(y)
     val al = a.ubdLo64
     val ah = d128_hi49(a)
-    if (!bothFinite(x, y) || !d128_isFIN(a) || (xl or xh) == 0L || (yl or yh) == 0L || (al or ah) == 0L) {
+    if (!d128_bothFinite(x, y) || !d128_isFIN(a) || (xl or xh) == 0L || (yl or yh) == 0L || (al or ah) == 0L) {
         return d128_fma_rnd_ctxnull(x, y, a, ROUND_TIES_TO_EVEN, null)
     }
     // The product, four words.

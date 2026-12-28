@@ -33,7 +33,7 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // IEEE 754 quiet compare core. NaN operands yield `.unordered`.
 // Signaling NaNs do not signal under `Quiet` (flags discarded).
 internal fun comparePartialQuiet754(x: Decimal128, y: Decimal128): Int {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
@@ -45,7 +45,7 @@ internal fun comparePartialQuiet754(x: Decimal128, y: Decimal128): Int {
 // IEEE 754 signaling compare core. Same as `comparePartialQuiet754` but signals
 // invalid on any NaN (quiet or signaling). Under `Quiet`, signaling is a no-op.
 internal fun comparePartialSignaling754(x: Decimal128, y: Decimal128): Int {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
@@ -341,7 +341,7 @@ internal fun d128_isLessUnorderedSignaling(x: Decimal128, y: Decimal128): Boolea
 }
 
 private fun compareFinFin(x: Decimal128, y: Decimal128): Int {
-    verify("") { bothFinite(x, y) }
+    verify("") { d128_bothFinite(x, y) }
     if (d128_isZER(x)) {
         if (d128_isZER(y)) {
             return CMP754_EQ
@@ -382,7 +382,7 @@ private fun compareNonFinite(x: Decimal128, y: Decimal128): Int {
 // ----- Context-aware compare cores -----
 
 internal fun comparePartialQuiet754_ctx(x: Decimal128, y: Decimal128, ctx: Context): Int {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {
@@ -395,7 +395,7 @@ internal fun comparePartialQuiet754_ctx(x: Decimal128, y: Decimal128, ctx: Conte
 }
 
 internal fun comparePartialSignaling754_ctx(x: Decimal128, y: Decimal128, ctx: Context): Int {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         return compareFinFin(x, y)
     }
     if (d128_isNAN(x) || d128_isNAN(y)) {

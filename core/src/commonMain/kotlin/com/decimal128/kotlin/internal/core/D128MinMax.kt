@@ -122,7 +122,7 @@ private fun propagateNaN(x: Decimal128, y: Decimal128): Decimal128 {
 // Treats +0 == -0. Cohort differences yield 0.
 private fun compareNumericSigned(x: Decimal128, y: Decimal128): Int {
     verify("") { !d128_isNAN(x) && !d128_isNAN(y) }
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isZER(x) && d128_isZER(y)) {
             return 0
         }

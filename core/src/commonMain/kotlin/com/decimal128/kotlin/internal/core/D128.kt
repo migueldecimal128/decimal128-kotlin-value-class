@@ -179,7 +179,7 @@ internal fun d128_isCanonical(x: Decimal128): Boolean {
     return true
 }
 
-internal fun bothFinite(x: Decimal128, y: Decimal128): Boolean {
+internal fun d128_bothFinite(x: Decimal128, y: Decimal128): Boolean {
     return d128_isFIN(x) && d128_isFIN(y)
 }
 

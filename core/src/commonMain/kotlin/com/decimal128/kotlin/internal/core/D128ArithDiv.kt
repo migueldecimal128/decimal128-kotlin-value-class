@@ -68,7 +68,7 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
     val a = x.ubdLo64
     val xhi = d128_hi49(x)
     val b = y.ubdLo64
-    if (!bothFinite(x, y) || d128_hi49(y) != 0L || b == 0L || (a or xhi) == 0L) {
+    if (!d128_bothFinite(x, y) || d128_hi49(y) != 0L || b == 0L || (a or xhi) == 0L) {
         return divideSlow_tte(x, y)
     }
     val signBit = (x.ubdHi64 xor y.ubdHi64) and (1L shl 49) // the quotient's sign, at bit 49
@@ -265,7 +265,7 @@ internal fun divideSlow_tte(x: Decimal128, y: Decimal128): Decimal128 {
     val xhi = d128_hi49(x)
     val b = y.ubdLo64
     val yhi = d128_hi49(y)
-    if (!bothFinite(x, y) || yhi == 0L || (a or xhi) == 0L) {
+    if (!d128_bothFinite(x, y) || yhi == 0L || (a or xhi) == 0L) {
         return d128_divide_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, null)
     }
     val signBit = (x.ubdHi64 xor y.ubdHi64) and (1L shl 49)
@@ -472,7 +472,7 @@ internal fun d128_divide_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: Int
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     val resultSign = d128_signFlag(x) != d128_signFlag(y)
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return divFnzFnz_rnd_ctx(x, y, resultSign, rounding, ctxnull)
         }
@@ -508,7 +508,7 @@ internal fun d128_remainderTrunc_ctx(x: Decimal128, y: Decimal128, ctx: Context)
 }
 
 internal fun d128_remainderTrunc_ctxnull(x: Decimal128, y: Decimal128, ctxnull: Context?): Decimal128 {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return remainderTruncFnzFnz(x, y)
         }
@@ -535,7 +535,7 @@ internal fun d128_remainderNear_ctx(x: Decimal128, y: Decimal128, ctx: Context):
 }
 
 internal fun d128_remainderNear_ctxnull(x: Decimal128, y: Decimal128, ctxnull: Context?): Decimal128 {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return remainderNearFnzFnz(x, y)
         }
@@ -554,7 +554,7 @@ internal fun d128_remainderNear_ctxnull(x: Decimal128, y: Decimal128, ctxnull: C
 }
 
 internal fun d128_divideInteger_ctxnull(x: Decimal128, y: Decimal128, ctxnull: Context?): Decimal128 {
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         if (d128_isNotZER(x) && d128_isNotZER(y)) {
             return divIntFnzFnz_rnd_ctx(x, y, ctxnull)
         }

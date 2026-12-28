@@ -61,7 +61,7 @@ internal fun d128_multiply_tte(x: Decimal128, y: Decimal128): Decimal128 {
 // subnormal range) goes to d128_multiply_slow_rnd_ctxnull, which gives the same value
 // there and handles those. GoUbdKernelGapWorkOrder.md L1.
 internal fun d128_multiply_slow_tte(x: Decimal128, y: Decimal128): Decimal128 {
-    if (!bothFinite(x, y)) {
+    if (!d128_bothFinite(x, y)) {
         return d128_multiply_slow_rnd_ctxnull(x, y, ROUND_TIES_TO_EVEN, null)
     }
     val signBit = (x.ubdHi64 xor y.ubdHi64) and (1L shl 49) // the product's sign, at bit 49
@@ -241,7 +241,7 @@ internal fun d128_multiply_slow_rnd_ctxnull(x: Decimal128, y: Decimal128, roundi
         // full product still fits in 112 bits canonical -> skip finalize.
         return Decimal128(prodSignFlag, prodQExp, U128(prod.dw0, prod.dw1))
     }
-    if (bothFinite(x, y)) {
+    if (d128_bothFinite(x, y)) {
         // Reuse the product computed above (no recompute) and round.
         return finalize_256_ctxnull(prodSignFlag, prodQExp, prod, RESIDUE_EXACT, rounding, ctxnull)
     }

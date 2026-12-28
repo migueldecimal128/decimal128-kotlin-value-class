@@ -17,38 +17,38 @@ import com.decimal128.kotlin.internal.primitive.U128
 
 // Returns `true` iff `x` totalOrders before-or-equal-to `other`.
 internal fun d128_isTotallyOrdered(x: Decimal128, other: Decimal128): Boolean {
-    return d128_compareTotal(x, other) <= 0
+    return d128_cmpTotal(x, other) <= 0
 }
 
 // Returns `true` iff `|x|` totalOrders before-or-equal-to `|other|`.
 internal fun d128_isTotallyOrderedMag(x: Decimal128, other: Decimal128): Boolean {
-    return d128_compareTotalMag(x, other) <= 0
+    return d128_cmpTotalMag(x, other) <= 0
 }
 
 // Internal: returns negative / 0 / positive, like memcmp.
-internal fun d128_compareTotal(x: Decimal128, y: Decimal128): Int {
+internal fun d128_cmpTotal(x: Decimal128, y: Decimal128): Int {
     val xSignMask = d128_signMask(x) // 0 or -1
     val ySignMask = d128_signMask(y)
     if (xSignMask != ySignMask) {
         // x negative, y non-negative -> x first (-1); else +1
         return (xSignMask shl 1) + 1
     }
-    val cmpMag = d128_compareTotalMag(x, y)
+    val cmpMag = d128_cmpTotalMag(x, y)
     return negateForSign(cmpMag, xSignMask)
 }
 
-internal fun d128_compareTotalMag(x: Decimal128, y: Decimal128): Int {
+internal fun d128_cmpTotalMag(x: Decimal128, y: Decimal128): Int {
     val xNaN = d128_isNaN(x)
     val yNaN = d128_isNaN(y)
     if (!xNaN && !yNaN) {
-        return compareTotalMagNonNaN(x, y)
+        return cmpTotalMagNotNaN(x, y)
     }
-    return compareTotalMagNaN(x, y, xNaN, yNaN)
+    return cmpTotalMagNaN(x, y, xNaN, yNaN)
 }
 
-private fun compareTotalMagNonNaN(x: Decimal128, y: Decimal128): Int {
+private fun cmpTotalMagNotNaN(x: Decimal128, y: Decimal128): Int {
     if (d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y)) {
-        return compareTotalMagFnzFnz(x, y)
+        return cmpTotalMagFnzFnz(x, y)
     }
     if (d128_isInfinite(x)) {
         return if (d128_isInfinite(y)) 0 else 1
@@ -67,7 +67,7 @@ private fun compareTotalMagNonNaN(x: Decimal128, y: Decimal128): Int {
     return cmpInt(d128_qExp(x), d128_qExp(y))
 }
 
-private fun compareTotalMagFnzFnz(x: Decimal128, y: Decimal128): Int {
+private fun cmpTotalMagFnzFnz(x: Decimal128, y: Decimal128): Int {
     val cmpMag = cmpMagFnzFnz(x, y)
     val cmpExp = cmpInt(d128_qExp(x), d128_qExp(y))
     // If magnitudes are equal (same cohort), tie-break on exponent.
@@ -76,7 +76,7 @@ private fun compareTotalMagFnzFnz(x: Decimal128, y: Decimal128): Int {
     return cmpMag or (cmpExp and cmpMagIsZeroMask)
 }
 
-private fun compareTotalMagNaN(x: Decimal128, y: Decimal128, xNaN: Boolean, yNaN: Boolean): Int {
+private fun cmpTotalMagNaN(x: Decimal128, y: Decimal128, xNaN: Boolean, yNaN: Boolean): Int {
     verify("") { xNaN || yNaN }
     if (!xNaN) {
         return -1 // non-NaN < NaN in magnitude

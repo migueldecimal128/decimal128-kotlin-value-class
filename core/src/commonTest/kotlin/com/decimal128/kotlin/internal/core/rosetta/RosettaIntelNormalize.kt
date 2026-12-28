@@ -11,7 +11,7 @@ import com.decimal128.kotlin.internal.core.d128_fromInt64
 import com.decimal128.kotlin.internal.core.d128_isNaN
 import com.decimal128.kotlin.internal.core.d128_isSignaling
 import com.decimal128.kotlin.internal.core.d128_quieted
-import com.decimal128.kotlin.internal.core.d128_comparePartial
+import com.decimal128.kotlin.internal.core.d128_cmp754Quiet
 import com.decimal128.kotlin.internal.core.d128_quantumInt_ctxnull
 
 // Rosetta — Intel expectation-normalize (Rosetta.md §8), gated source == intel
@@ -130,11 +130,11 @@ object RosettaIntelNormalize {
         }
 
         if (!xNaN && !yNaN &&
-            d128_comparePartial(op1, op2) == CMP754_EQ &&
-            d128_comparePartial(op1, ZERO) != CMP754_EQ &&
+            d128_cmp754Quiet(op1, op2) == CMP754_EQ &&
+            d128_cmp754Quiet(op1, ZERO) != CMP754_EQ &&
             !d128_bitwiseEQ(op1, op2)
         ) {
-            val negative = d128_comparePartial(op1, ZERO) == CMP754_LT
+            val negative = d128_cmp754Quiet(op1, ZERO) == CMP754_LT
             val wantLargerExponent = if (isMax) !negative else negative
             val e1 = d128_quantumInt_ctxnull(op1, null)
             val e2 = d128_quantumInt_ctxnull(op2, null)

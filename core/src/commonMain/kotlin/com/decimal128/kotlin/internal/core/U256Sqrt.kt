@@ -47,7 +47,7 @@ internal fun sqrtFloorScaled(coeff: U128, qExp: Int, digitLen: Int): SqrtFloor {
     val residue: Int
     if (isZeroU(rem)) {
         residue = RESIDUE_EXACT
-    } else if (cmpU(rem, s) <= 0) {
+    } else if (cmpUnsigned256(rem, s) <= 0) {
         residue = RESIDUE_LT_HALF
     } else {
         residue = RESIDUE_GT_HALF
@@ -65,19 +65,19 @@ internal fun sqrtFloorScaled(coeff: U128, qExp: Int, digitLen: Int): SqrtFloor {
 // seed/rounding edge case.
 internal fun isqrtFloor(r: U256): U256 {
     val seed = u256FromU128(u128FromDouble(sqrt(u256ToFloorDouble(r))))
-    var x = if (cmpU(seed, U256.ONE) < 0) U256.ONE else seed
+    var x = if (cmpUnsigned256(seed, U256.ONE) < 0) U256.ONE else seed
     x = shr1U(addU(x, divU(r, x))) // now x >= floor(sqrt(R))
     while (true) {
         val y = shr1U(addU(x, divU(r, x)))
-        if (cmpU(y, x) >= 0) {
+        if (cmpUnsigned256(y, x) >= 0) {
             break
         }
         x = y
     }
-    while (cmpU(sqrU(x), r) > 0) {
+    while (cmpUnsigned256(sqrU(x), r) > 0) {
         x = subU(x, U256.ONE)
     }
-    while (cmpU(sqrU(addU(x, U256.ONE)), r) <= 0) {
+    while (cmpUnsigned256(sqrU(addU(x, U256.ONE)), r) <= 0) {
         x = addU(x, U256.ONE)
     }
     return x
@@ -89,7 +89,7 @@ private fun u256FromU128(v: U128): U256 {
     return U256(v.dw0, v.dw1, 0, 0)
 }
 
-private fun cmpU(x: U256, y: U256): Int {
+private fun cmpUnsigned256(x: U256, y: U256): Int {
     return cmp_int_256x256(x.dw0, x.dw1, x.dw2, x.dw3, y.dw0, y.dw1, y.dw2, y.dw3)
 }
 

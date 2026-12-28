@@ -268,13 +268,13 @@ object RosettaDispatch {
             CanonicalOp.d128_totalOrderMag -> boolResult(tc, d128_isTotallyOrderedMag(op(tc, ctx, 0), op(tc, ctx, 1)))
 
             // Compare → Comparison754
-            CanonicalOp.d128_compare_ctx -> cmpResult(tc, d128_comparePartial_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx))
+            CanonicalOp.d128_compare_ctx -> cmpResult(tc, d128_cmp754Quiet_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx))
             CanonicalOp.d128_compareSignaling_ctx ->
-                cmpResult(tc, d128_comparePartialSignaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx))
+                cmpResult(tc, d128_cmp754Signaling_ctx(op(tc, ctx, 0), op(tc, ctx, 1), ctx))
 
             // Total-order compare → Int -1/0/1
-            CanonicalOp.d128_compareTotal -> intResult(tc, d128_compareTotal(op(tc, ctx, 0), op(tc, ctx, 1)).toLong())
-            CanonicalOp.d128_compareTotalMag -> intResult(tc, d128_compareTotalMag(op(tc, ctx, 0), op(tc, ctx, 1)).toLong())
+            CanonicalOp.d128_compareTotal -> intResult(tc, d128_cmpTotal(op(tc, ctx, 0), op(tc, ctx, 1)).toLong())
+            CanonicalOp.d128_compareTotalMag -> intResult(tc, d128_cmpTotalMag(op(tc, ctx, 0), op(tc, ctx, 1)).toLong())
 
             // Decimal128-returning unary (no ctx)
             CanonicalOp.d128_abs -> decUnary(tc, d128_abs(op(tc, ctx, 0)))

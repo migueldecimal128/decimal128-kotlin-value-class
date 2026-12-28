@@ -32,7 +32,7 @@ enum class DecimalComparison {
  * `DecimalContext.comparePartial` to capture that flag.
  */
 fun Decimal128.comparePartial(other: Decimal128): DecimalComparison =
-    decimalComparison(d128_comparePartial(this, other))
+    decimalComparison(d128_cmp754Quiet(this, other))
 
 // MARK: - Context-receiver comparison (flag-tracking, modifier-as-receiver)
 //
@@ -47,7 +47,7 @@ fun Decimal128.comparePartial(other: Decimal128): DecimalComparison =
  * yield [DecimalComparison.UNORDERED].
  */
 fun DecimalContext.comparePartial(a: Decimal128, b: Decimal128): DecimalComparison =
-    decimalComparison(d128_comparePartial_ctx(a, b, core))
+    decimalComparison(d128_cmp754Quiet_ctx(a, b, core))
 
 /**
  * The signaling IEEE 754 comparison of [a] to [b]: *any* NaN operand (quiet or
@@ -55,7 +55,7 @@ fun DecimalContext.comparePartial(a: Decimal128, b: Decimal128): DecimalComparis
  * [DecimalComparison.UNORDERED] for NaN.
  */
 fun DecimalContext.comparePartialSignaling(a: Decimal128, b: Decimal128): DecimalComparison =
-    decimalComparison(d128_comparePartialSignaling_ctx(a, b, core))
+    decimalComparison(d128_cmp754Signaling_ctx(a, b, core))
 
 // MARK: - Signaling IEEE 754 predicates
 //

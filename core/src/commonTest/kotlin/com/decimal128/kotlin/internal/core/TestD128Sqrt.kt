@@ -72,9 +72,9 @@ class TestD128Sqrt {
         val plusSquared = d128_multiply_rnd(plus, plus, ROUND_TOWARD_POSITIVE)
 
         // "≤" is LT or EQ, i.e. compare code ≤ CMP754_EQ (excludes GT, UNORDERED).
-        assertTrue(d128_comparePartial(minusSquared, radicand) <= CMP754_EQ,
+        assertTrue(d128_cmp754Quiet(minusSquared, radicand) <= CMP754_EQ,
             "sqrt too high for $s: root=${d128_format(root, FORMAT_AUTO)}")
-        assertTrue(d128_comparePartial(radicand, plusSquared) <= CMP754_EQ,
+        assertTrue(d128_cmp754Quiet(radicand, plusSquared) <= CMP754_EQ,
             "sqrt too low for $s: root=${d128_format(root, FORMAT_AUTO)}")
     }
 }

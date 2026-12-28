@@ -803,8 +803,8 @@ private fun shiftWordsLeft(r: LongArray, ro: Int, w: LongArray, wo: Int, l: Int,
     }
 }
 
-/** compareMagnitudes is Go's mpCmpAbs. */
-private fun compareMagnitudes(x: MultiWordFloat, y: MultiWordFloat): Int {
+/** cmpMagnitudes is Go's mpCmpAbs. */
+private fun cmpMagnitudes(x: MultiWordFloat, y: MultiWordFloat): Int {
     if (x.wordCount == 0 && y.wordCount == 0) {
         return 0
     }
@@ -860,7 +860,7 @@ private fun addFloats(a: WordArena, n: Int, xIn: MultiWordFloat, yIn: MultiWordF
         return normalizeInArena(a, n, x)
     }
     val sub = x.negative != y.negative
-    if (sub && compareMagnitudes(x, y) < 0) {
+    if (sub && cmpMagnitudes(x, y) < 0) {
         val t = x
         x = y
         y = t
@@ -1129,8 +1129,8 @@ private fun powerOfTen128(k: Int): UnsignedInt128 {
     return POWERS_OF_TEN_128[k]
 }
 
-/** compareUnsigned128 is Go's cmpU. */
-private fun compareUnsigned128(a: UnsignedInt128, b: UnsignedInt128): Int {
+/** cmpUnsigned128 is Go's cmpUnsigned256. */
+private fun cmpUnsigned128(a: UnsignedInt128, b: UnsignedInt128): Int {
     if (a.hi != b.hi) {
         return if (unsignedLT(a.hi, b.hi)) -1 else 1
     }
@@ -1218,7 +1218,7 @@ private fun bitLengthUnsigned128(a: UnsignedInt128): Int {
 /** decimalDigitCount128 (Go's digitsU) returns the number of decimal digits of a, and 0 for zero. */
 private fun decimalDigitCount128(a: UnsignedInt128): Int {
     var d = (bitLengthUnsigned128(a) * 1233) shr 12
-    if (d < 39 && compareUnsigned128(a, powerOfTen128(d)) >= 0) {
+    if (d < 39 && cmpUnsigned128(a, powerOfTen128(d)) >= 0) {
         d++
     }
     return d
@@ -1446,12 +1446,12 @@ private fun onePlusOperand(x: UnpackedDecimal): CoefficientAndCount? {
             return null
         }
         var v = multiplyUnsigned128(c, p)
-        if (compareUnsigned128(v, powerOfTen128(38)) >= 0) {
+        if (cmpUnsigned128(v, powerOfTen128(38)) >= 0) {
             return null
         }
         v = addUnsigned128(v, UNSIGNED_ONE)
         val t = stripTrailingZeros128(v)
-        return if (compareUnsigned128(t.c, powerOfTen128(38)) < 0) t else null
+        return if (cmpUnsigned128(t.c, powerOfTen128(38)) < 0) t else null
     }
     if (-e > 37) {
         return null
@@ -1767,7 +1767,7 @@ private fun multiplyWordsTo128(a: Long, b: Long): UnsignedInt128 {
 private fun naturalLog(a: WordArena, n: Int, c: UnsignedInt128, e: Int): MultiWordFloat {
     var d = decimalDigitCount128(c) - 1
     var p = powerOfTen128(d)
-    if (compareUnsigned128(c, addUnsigned128(p, addUnsigned128(p, p))) >= 0) {
+    if (cmpUnsigned128(c, addUnsigned128(p, addUnsigned128(p, p))) >= 0) {
         d++
     }
     p = powerOfTen128(d)
@@ -1775,9 +1775,9 @@ private fun naturalLog(a: WordArena, n: Int, c: UnsignedInt128, e: Int): MultiWo
     val m0 = arenaCurrentMark(a)
     val tc = floatFromUnsigned128(a, 1, c.hi, c.lo).word(0)
     val tp = floatFromUnsigned128(a, 1, p.hi, p.lo).word(0)
-    if (compareUnsigned128(multiplyWordsTo128(tc, 70L), multiplyWordsTo128(tp, 99L)) >= 0) {
+    if (cmpUnsigned128(multiplyWordsTo128(tc, 70L), multiplyWordsTo128(tp, 99L)) >= 0) {
         b++
-    } else if (compareUnsigned128(multiplyWordsTo128(tc, 99L), multiplyWordsTo128(tp, 70L)) < 0) {
+    } else if (cmpUnsigned128(multiplyWordsTo128(tc, 99L), multiplyWordsTo128(tp, 70L)) < 0) {
         b--
     }
     var num = floatFromUnsigned128(a, n, c.hi, c.lo)
@@ -1967,9 +1967,9 @@ private fun leadingDecimalDigits(a: WordArena, n: Int, v: MultiWordFloat, k: Int
         val ip = integerPartAndNearness(scaleByPowerOfTen(a, n, v, q), GUARD_BITS)
         arenaReleaseToMark(a, m)
         c = makeUnsigned128(ip.hi, ip.lo)
-        if (!ip.fits || compareUnsigned128(c, powerOfTen128(k)) >= 0) {
+        if (!ip.fits || cmpUnsigned128(c, powerOfTen128(k)) >= 0) {
             q++
-        } else if (compareUnsigned128(c, powerOfTen128(k - 1)) < 0) {
+        } else if (cmpUnsigned128(c, powerOfTen128(k - 1)) < 0) {
             q--
         } else {
             return LeadingDigits(c, q, !ip.near)
@@ -2446,12 +2446,12 @@ private fun rootUnsigned128(a: UnsignedInt128, n: Int): UnsignedInt128? {
     for (b in (127 / n + 1) - 1 downTo 0) {
         val t = if (b >= 64) makeUnsigned128(u.hi or (1L shl (b - 64)), u.lo) else makeUnsigned128(u.hi, u.lo or (1L shl b))
         val p = powerUnsigned128(t, n)
-        if (p != null && compareUnsigned128(p, a) <= 0) {
+        if (p != null && cmpUnsigned128(p, a) <= 0) {
             u = t
         }
     }
     val p = powerUnsigned128(u, n)
-    return if (p != null && compareUnsigned128(p, a) == 0) u else null
+    return if (p != null && cmpUnsigned128(p, a) == 0) u else null
 }
 
 /** A quotient and whether the division was exact (divideUnsigned128ByPowerOfTen's results). */
@@ -2574,7 +2574,7 @@ private fun powerOfTwoExponent(c: UnsignedInt128, e: Int): Int {
     }
     if (e < 0 && -e <= 55) { // 2^e = 5^-e * 10^e
         val p = powerUnsigned128(makeUnsigned128(0L, 5L), -e)
-        if (p != null && compareUnsigned128(p, c) == 0) {
+        if (p != null && cmpUnsigned128(p, c) == 0) {
             return e
         }
     }
@@ -2622,7 +2622,7 @@ internal fun multiPrecisionLogOnePlus128(x: UnpackedDecimal, base: Int): Unround
                 k = (bitLengthUnsigned128(b) - 1).toLong()
             } else if (eb < 0 && -eb <= 55) {
                 val p = powerUnsigned128(makeUnsigned128(0L, 5L), -eb)
-                exact = p != null && compareUnsigned128(p, b) == 0 // 5^-eb * 10^eb = 2^eb
+                exact = p != null && cmpUnsigned128(p, b) == 0 // 5^-eb * 10^eb = 2^eb
                 k = eb.toLong()
             }
             if (exact) {

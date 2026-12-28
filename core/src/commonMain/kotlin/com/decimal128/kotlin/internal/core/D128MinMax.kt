@@ -71,12 +71,12 @@ private fun minMaxImpl(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
 private fun minMaxNonNaN(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
     var cmp: Int
     if ((op and MAG_MASK) != 0) {
-        cmp = compareNumericMagnitude(x, y)
+        cmp = cmpNumericMagnitude(x, y)
     } else {
-        cmp = compareNumericSigned(x, y)
+        cmp = cmpNumericSigned(x, y)
     }
     if (cmp == 0) {
-        cmp = d128_compareTotal(x, y)
+        cmp = d128_cmpTotal(x, y)
     }
     // cmp >= 0 means x >= y. For max we want x; for min we want y.
     val pickX = (cmp >= 0) == ((op and MAX_MASK) != 0)
@@ -89,13 +89,13 @@ private fun minMaxNaN(x: Decimal128, y: Decimal128, op: Int): Decimal128 {
         // numeric variant: NaN treated as missing operand
         if (!d128_isNaN(x)) {
             if (d128_isSignaling(y)) {
-                signalInvalidCompare_quiet()
+                signalInvalidCmp754_quiet()
             }
             return x
         }
         if (!d128_isNaN(y)) {
             if (d128_isSignaling(x)) {
-                signalInvalidCompare_quiet()
+                signalInvalidCmp754_quiet()
             }
             return y
         }
@@ -120,7 +120,7 @@ private fun propagateNaN(x: Decimal128, y: Decimal128): Decimal128 {
 
 // Signed numeric compare for min/max. Returns -1/0/1. Assumes no NaN.
 // Treats +0 == -0. Cohort differences yield 0.
-private fun compareNumericSigned(x: Decimal128, y: Decimal128): Int {
+private fun cmpNumericSigned(x: Decimal128, y: Decimal128): Int {
     verify("") { !d128_isNaN(x) && !d128_isNaN(y) }
     if (d128_bothFinite(x, y)) {
         if (d128_isZero(x) && d128_isZero(y)) {
@@ -152,7 +152,7 @@ private fun compareNumericSigned(x: Decimal128, y: Decimal128): Int {
 }
 
 // Unsigned magnitude compare for min/max. Returns -1/0/1. Assumes no NaN.
-private fun compareNumericMagnitude(x: Decimal128, y: Decimal128): Int {
+private fun cmpNumericMagnitude(x: Decimal128, y: Decimal128): Int {
     verify("") { !d128_isNaN(x) && !d128_isNaN(y) }
     if (d128_isFiniteNonzero(x) && d128_isFiniteNonzero(y)) {
         return cmpMagFnzFnz(x, y)

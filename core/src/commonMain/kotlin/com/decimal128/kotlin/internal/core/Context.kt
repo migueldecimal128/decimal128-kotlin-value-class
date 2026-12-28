@@ -211,7 +211,7 @@ internal fun signalInexactUnderflow_quiet(dec: Decimal128): Decimal128 {
     return dec
 }
 
-internal fun signalInvalidCompare_quiet() {
+internal fun signalInvalidCmp754_quiet() {
 }
 
 internal fun signalSNanOperandFound_quiet(theNaN: Decimal128): Decimal128 {

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // U256 -- a pure 256-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2): four

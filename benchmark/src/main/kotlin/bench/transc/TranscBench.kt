@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 //
 // Transcendental microbenchmark for the Kotlin port (D48KotlinWorkOrder.md K-12),

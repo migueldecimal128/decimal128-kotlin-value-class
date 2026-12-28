@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 //
 // Correctness sweep for the Möller–Granlund reciprocal divides that replaced

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // Comparison754 is the Core's compare currency (used by the compare cores and the IEEE

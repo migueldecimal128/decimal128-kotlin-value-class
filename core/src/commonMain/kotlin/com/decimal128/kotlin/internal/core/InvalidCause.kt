@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // The cause carried with a signaled INVALID_OPERATION: a diagnostic tag that lets

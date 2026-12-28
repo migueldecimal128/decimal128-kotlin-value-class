@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // The five IEEE 754-2019 exceptions that may be signaled by decimal floating-point

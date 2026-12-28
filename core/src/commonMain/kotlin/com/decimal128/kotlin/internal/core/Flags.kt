@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // Accumulating set of IEEE 754 exception flags: a packed Long bit word, bit positions

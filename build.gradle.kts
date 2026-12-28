@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 plugins {
     kotlin("multiplatform") version "2.5.20-dev-6958" apply false
     kotlin("jvm") version "2.5.20-dev-6958" apply false

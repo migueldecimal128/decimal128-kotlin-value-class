@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 //
 // Comparison microbenchmark for the Kotlin port (JVM target) vs java.math.BigDecimal

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // IEEE 754-2019 Section 9.2 rootn(x, n) = x^(1/n) for an integer n != 0. n = 1 is x

@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 //
 // Cross-port SWEPT microbenchmark for the Kotlin port (JVM target): decimal128

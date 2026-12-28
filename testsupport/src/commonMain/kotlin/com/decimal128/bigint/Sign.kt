@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 package com.decimal128.bigint
 
 import kotlin.jvm.JvmInline

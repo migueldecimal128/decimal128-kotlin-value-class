@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // IEEE 754-2019 Section 9.2 pow(x, y): x raised to a decimal power. Integer exponents

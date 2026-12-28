@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
+// SPDX-License-Identifier: MIT
+
 // Manual application-style benchmark module (JVM only): Cowlishaw's telco.
 // Not a shipping module — depends on :core, run with `./gradlew :benchmark:run`.
 plugins {

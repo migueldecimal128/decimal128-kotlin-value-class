@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // IEEE 754-2019 Section 9.2 logp1, log2p1, log10p1, expm1, exp2m1, exp10m1: ln(1 + x),

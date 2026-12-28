@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 MiguelDecimal128
 // SPDX-License-Identifier: MIT
 
 // U128 -- a pure 128-bit arithmetic magnitude (PrimitiveLayer.md Section 4.2). No

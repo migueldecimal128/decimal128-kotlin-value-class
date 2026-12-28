@@ -101,9 +101,9 @@ fun divPow10_q128res_128_recipmul(xDw0: Long, xDw1: Long, pow10: Int): Quot128Re
         val roundBit = (quotPlusRound.dw0 and 1L) != 0L
 
         // stickyBeta = (prod mod 2^S) >= M, without a 256-bit compare.
-        // S128 <= 50 < 64, so highFrac lives in the low dword of p.high.
-        val highFrac = p.dw2 and ((1L shl s128) - 1L)
-        val stickyBeta = (highFrac != 0L) || (cmp_int_128x128(p.dw0, p.dw1, mLo, mHi) >= 0)
+        // S128 <= 50 < 64, so hiFrac lives in the low dword of p.high.
+        val hiFrac = p.dw2 and ((1L shl s128) - 1L)
+        val stickyBeta = (hiFrac != 0L) || (cmp_int_128x128(p.dw0, p.dw1, mLo, mHi) >= 0)
 
         val sticky = stickyAlfa || stickyBeta
 

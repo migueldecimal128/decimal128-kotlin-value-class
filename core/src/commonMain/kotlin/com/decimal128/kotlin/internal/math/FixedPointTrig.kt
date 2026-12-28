@@ -310,7 +310,7 @@ private fun trigPiOfWords(
  */
 internal fun fixedFractionOfTen(out: LongArray, cLo: Long, cHi: Long, k: Int): Boolean {
     val kt = if (k < 19) k else 19
-    val t = fixedPowerOfTenLow(kt)
+    val t = powerOfTen128Lo(kt)
     val q = LongArray(2)
     divPow10_q128r64_128(q, cLo, cHi, kt)
     val r = cLo - q[0] * t // below t, so its low word is all of it
@@ -320,7 +320,7 @@ internal fun fixedFractionOfTen(out: LongArray, cLo: Long, cHi: Long, k: Int): B
         return (q[0] and 1L) != 0L
     }
     val q2 = udiv128Pow10(0L, q[0], k - 19) // q is below 10^15
-    val m = q[0] - q2 * fixedPowerOfTenLow(k - 19)
+    val m = q[0] - q2 * powerOfTen128Lo(k - 19)
     val lo = m * t
     val hi = umulHi_64_64x64(m, t)
     val sum = lo + r
@@ -388,7 +388,7 @@ private fun trigPiOfFraction(
         return trigPiOfWords(fn, neg, a4, 4, 768 + a - bits, rel, rounding, ctxnull)
     }
     val j = (15 + k) shr 4
-    val m = fixedPowerOfTenLow(16 * j - k)
+    val m = powerOfTen128Lo(16 * j - k)
     val t5 = LongArray(5)
     val o = LongArray(9)
     mul_u64Array(t5, 0, a4, 4, longArrayOf(m), 1)
@@ -412,7 +412,7 @@ internal fun fixedPointTrig(
     var xHi = cHi
     var i = q
     while (i > 0) {
-        val t = fixedPowerOfTenLow(if (i < 19) i else 19)
+        val t = powerOfTen128Lo(if (i < 19) i else 19)
         val lo = xLo * t
         xHi = umulHi_64_64x64(xLo, t) + xHi * t
         xLo = lo
@@ -435,7 +435,7 @@ internal fun fixedPointTrig(
         odd = fixedFractionOfTen(ri, y[8], y[9], k)
     }
     val n = longArrayOf(y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], ri[0], ri[1])
-    val d = longArrayOf(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, fixedPowerOfTenLow(k), fixedPowerOfTenHigh(k))
+    val d = longArrayOf(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, powerOfTen128Lo(k), powerOfTen128Hi(k))
     val n2 = LongArray(10)
     val n4 = LongArray(10)
     val g = LongArray(10)
@@ -524,10 +524,10 @@ private fun decimalToBinary(cLo: Long, cHi: Long, q: Int, m: LongArray): Int {
     }
     val w = LongArray(9) // the value is w / 2^192: three zero words, then c 10^q
     val q1 = if (q < 38) q else 38
-    mul_u64Array(w, 3, longArrayOf(cLo, cHi), 2, longArrayOf(fixedPowerOfTenLow(q1), fixedPowerOfTenHigh(q1)), 2)
+    mul_u64Array(w, 3, longArrayOf(cLo, cHi), 2, longArrayOf(powerOfTen128Lo(q1), powerOfTen128Hi(q1)), 2)
     if (q > 38) {
         val u = longArrayOf(w[3], w[4], w[5], w[6])
-        mul_u64Array(w, 3, u, 4, longArrayOf(fixedPowerOfTenLow(q - 38), fixedPowerOfTenHigh(q - 38)), 2)
+        mul_u64Array(w, 3, u, 4, longArrayOf(powerOfTen128Lo(q - 38), powerOfTen128Hi(q - 38)), 2)
     }
     var top = 8
     while (w[top] == 0L) {
@@ -679,8 +679,8 @@ internal fun fixedPointArcSinCos(
     var vm: LongArray
     var ev: Int
     if (q + digitLen_u128(cLo, cHi) == 0) { // a from 1/10 to 1: (1 - a)(1 + a), 1 - a exact
-        val oneLo = fixedPowerOfTenLow(-q)
-        val oneHi = fixedPowerOfTenHigh(-q)
+        val oneLo = powerOfTen128Lo(-q)
+        val oneHi = powerOfTen128Hi(-q)
         val um = LongArray(3)
         val wm = LongArray(3)
         val eu = decimalToBinary(oneLo - cLo, oneHi - cHi - (if (unsignedLT(oneLo, cLo)) 1L else 0L), q, um)

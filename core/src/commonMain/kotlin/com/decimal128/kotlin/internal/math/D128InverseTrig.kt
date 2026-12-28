@@ -64,12 +64,12 @@ private fun constant(neg: Boolean, cLo: Long, cHi: Long, q: Int, aboveHalf: Bool
 
 private fun halfPi(neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
     return constant(
-        neg, TRIG_DEC_PI_OVER_2_C_LOW, TRIG_DEC_PI_OVER_2_C_HIGH, -33, TRIG_DEC_PI_OVER_2_ABOVE_HALF, rounding, ctxnull,
+        neg, TRIG_DEC_PI_OVER_2_C_LO, TRIG_DEC_PI_OVER_2_C_HI, -33, TRIG_DEC_PI_OVER_2_ABOVE_HALF, rounding, ctxnull,
     )
 }
 
 private fun fullPi(neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
-    return constant(neg, TRIG_DEC_PI_C_LOW, TRIG_DEC_PI_C_HIGH, -33, TRIG_DEC_PI_ABOVE_HALF, rounding, ctxnull)
+    return constant(neg, TRIG_DEC_PI_C_LO, TRIG_DEC_PI_C_HI, -33, TRIG_DEC_PI_ABOVE_HALF, rounding, ctxnull)
 }
 
 /** The quotient of quotient: z = (zHi:zLo), e, and whether it is exact. */
@@ -102,8 +102,8 @@ private fun quotient(ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long, xq
     }
     val z = LongArray(2)
     val r = LongArray(2)
-    val limitLo = fixedPowerOfTenLow(35)
-    val limitHi = fixedPowerOfTenHigh(35)
+    val limitLo = powerOfTen128Lo(35)
+    val limitHi = powerOfTen128Hi(35)
     var e = yq - xq
     var i = ny - 1
     while (true) {
@@ -197,7 +197,7 @@ private fun angle(
 
 /** c = (cHi:cLo) equal to 10^(n - 1): c 10^q is 1 when q + n is 1 and q at most 0. */
 private fun isPowerOfTen(cLo: Long, cHi: Long, n: Int): Boolean {
-    return (cLo == fixedPowerOfTenLow(n - 1)) && (cHi == fixedPowerOfTenHigh(n - 1))
+    return (cLo == powerOfTen128Lo(n - 1)) && (cHi == powerOfTen128Hi(n - 1))
 }
 
 /** atan or atanPi */
@@ -259,7 +259,7 @@ private fun arcSineCosine(acos: Boolean, pi: Boolean, x: Decimal128, rounding: I
     val n = digitLen_u128(cLo, cHi)
     val sci = q + n
     if (sci >= 1) { // |x| at least 1
-        if ((sci > 1) || (q > 0) || isBelow128(fixedPowerOfTenLow(n - 1), fixedPowerOfTenHigh(n - 1), cLo, cHi)) {
+        if ((sci > 1) || (q > 0) || isBelow128(powerOfTen128Lo(n - 1), powerOfTen128Hi(n - 1), cLo, cHi)) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, OUTSIDE_DOMAIN, D128_QNAN0)
         }
         if (!acos) {
@@ -301,7 +301,7 @@ private fun scaleTen(out: LongArray, cLo0: Long, cHi0: Long, k0: Int) {
     var cHi = cHi0
     var k = k0
     while (k > 0) {
-        val t = fixedPowerOfTenLow(if (k < 19) k else 19)
+        val t = powerOfTen128Lo(if (k < 19) k else 19)
         val lo = cLo * t
         cHi = umulHi_64_64x64(cLo, t) + cHi * t
         cLo = lo
@@ -341,12 +341,12 @@ private fun arcTangent2(pi: Boolean, y: Decimal128, x: Decimal128, rounding: Int
             }
             if (left) {
                 return constant(
-                    neg, TRIG_DEC_3PI_OVER_4_C_LOW, TRIG_DEC_3PI_OVER_4_C_HIGH, -33, TRIG_DEC_3PI_OVER_4_ABOVE_HALF,
+                    neg, TRIG_DEC_3PI_OVER_4_C_LO, TRIG_DEC_3PI_OVER_4_C_HI, -33, TRIG_DEC_3PI_OVER_4_ABOVE_HALF,
                     rounding, ctxnull,
                 )
             }
             return constant(
-                neg, TRIG_DEC_PI_OVER_4_C_LOW, TRIG_DEC_PI_OVER_4_C_HIGH, -34, TRIG_DEC_PI_OVER_4_ABOVE_HALF, rounding,
+                neg, TRIG_DEC_PI_OVER_4_C_LO, TRIG_DEC_PI_OVER_4_C_HI, -34, TRIG_DEC_PI_OVER_4_ABOVE_HALF, rounding,
                 ctxnull,
             )
         }

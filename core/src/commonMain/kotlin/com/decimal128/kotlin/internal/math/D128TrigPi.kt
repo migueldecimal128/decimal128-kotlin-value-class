@@ -86,8 +86,8 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
         return kernel(fn, if (fn == TRIG_PI_FUNCTION_COS) false else xneg, cLo, cHi, k, 0, rounding, ctxnull)
     }
     // |x| = m + lo / 10^k, m odd or even
-    val dLo = fixedPowerOfTenLow(k)
-    val dHi = fixedPowerOfTenHigh(k)
+    val dLo = powerOfTen128Lo(k)
+    val dHi = powerOfTen128Hi(k)
     val lo = LongArray(2)
     val odd = fixedFractionOfTen(lo, cLo, cHi, k)
     var loLo = lo[0]

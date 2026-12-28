@@ -51,8 +51,8 @@ internal const val FIXED_POINT_BASE_2: Int = 2
 internal const val FIXED_POINT_BASE_10: Int = 10
 
 /** The high four words of FIXED_INVLN2_511 and FIXED_INVLN10_512 (the C's + 4). */
-private val FIXED_INVLN2_HIGH: LongArray = FIXED_INVLN2_511.copyOfRange(4, 8)
-private val FIXED_INVLN10_HIGH: LongArray = FIXED_INVLN10_512.copyOfRange(4, 8)
+private val FIXED_INVLN2_HI: LongArray = FIXED_INVLN2_511.copyOfRange(4, 8)
+private val FIXED_INVLN10_HI: LongArray = FIXED_INVLN10_512.copyOfRange(4, 8)
 
 // MARK: - Rounding
 
@@ -74,10 +74,10 @@ internal fun fixedDecimal(m: LongArray, n: Int, sh: Int, guess: Int, window: Int
     val p = LongArray(14)
     val o = LongArray(7) // 256 fraction bits, then 192 integer bits
     val t = LongArray(4)
-    val t33Lo = fixedPowerOfTenLow(33)
-    val t33Hi = fixedPowerOfTenHigh(33)
-    val t34Lo = fixedPowerOfTenLow(34)
-    val t34Hi = fixedPowerOfTenHigh(34)
+    val t33Lo = powerOfTen128Lo(33)
+    val t33Hi = powerOfTen128Hi(33)
+    val t34Lo = powerOfTen128Lo(34)
+    val t34Hi = powerOfTen128Hi(34)
     var zLo: Long
     var zHi: Long
     var tries = 0
@@ -147,7 +147,7 @@ internal fun fixedNudge(
     val pad = 34 - digitLen_u128(cLo, cHi)
     var k = pad
     while (k > 0) { // c * 10^pad < 10^34, so no step overflows
-        val t = fixedPowerOfTenLow(if (k < 19) k else 19)
+        val t = powerOfTen128Lo(if (k < 19) k else 19)
         cHi = umulHi_64_64x64(cLo, t) + cHi * t
         cLo *= t
         k -= 19
@@ -157,9 +157,9 @@ internal fun fixedNudge(
         return roundFixed(neg, cLo, cHi, false, q, rounding, ctxnull)
     }
     // 10^33 less a little is 10^34 - 1 tenths and a little
-    if ((cHi == fixedPowerOfTenHigh(33)) && (cLo == fixedPowerOfTenLow(33))) {
-        cLo = fixedPowerOfTenLow(34)
-        cHi = fixedPowerOfTenHigh(34)
+    if ((cHi == powerOfTen128Hi(33)) && (cLo == powerOfTen128Lo(33))) {
+        cLo = powerOfTen128Lo(34)
+        cHi = powerOfTen128Hi(34)
         q--
     }
     return roundFixed(neg, cLo - 1, cHi - (if (cLo == 0L) 1L else 0L), true, q, rounding, ctxnull)
@@ -197,7 +197,7 @@ private const val NOT_A_WHOLE_NUMBER: Long = -1L
  */
 private fun wholeNumber(cLo: Long, cHi: Long, q: Int): Long {
     if (q >= 0) {
-        return cLo * fixedPowerOfTenLow(q)
+        return cLo * powerOfTen128Lo(q)
     }
     if ((cLo and ((1L shl (if (-q < 31) -q else 31)) - 1L)) != 0L) { // 2^-q divides c
         return NOT_A_WHOLE_NUMBER
@@ -207,7 +207,7 @@ private fun wholeNumber(cLo: Long, cHi: Long, q: Int): Long {
     var k = -q
     while (k > 0) { // c / 10^-q, 19 digits at a time, while nothing is left over
         val step = if (k < 19) k else 19
-        val d = fixedPowerOfTenLow(step)
+        val d = powerOfTen128Lo(step)
         val qHi = udiv128Pow10(0L, hi, step)
         val qLo = udiv128Pow10(hi - qHi * d, lo, step)
         if (lo - qLo * d != 0L) {
@@ -255,7 +255,7 @@ internal fun fixedPointExp10(x: Decimal128, rounding: Int, ctxnull: Context?): D
             }
             // The preferred exponent is 0 (IEEE 754-2019 9.2.2); this is as near as 34 digits allow.
             val zeros = if (n <= 0) 0 else (if (n < 33) n else 33)
-            return Decimal128(false, n - zeros, U128(fixedPowerOfTenLow(zeros), fixedPowerOfTenHigh(zeros)))
+            return Decimal128(false, n - zeros, U128(powerOfTen128Lo(zeros), powerOfTen128Hi(zeros)))
         }
     }
     val o = LongArray(5)
@@ -428,8 +428,8 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
     }
     if (if (a.neg) (o[4] >= 85L) else (o[4] >= 77L)) {
         if (a.neg) { // e^-85 < 10^-36: -1 and less than a half unit above it
-            val t34Lo = fixedPowerOfTenLow(34)
-            val t34Hi = fixedPowerOfTenHigh(34)
+            val t34Lo = powerOfTen128Lo(34)
+            val t34Hi = powerOfTen128Hi(34)
             val zLo = t34Lo - 1L
             val zHi = t34Hi - (if (t34Lo == 0L) 1L else 0L)
             return roundFixed(true, zLo, zHi, true, -34, rounding, ctxnull)
@@ -451,7 +451,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
     val m = LongArray(6)
     val guess: Int
     if (k >= 0) {
-        val ten = longArrayOf(fixedPowerOfTenLow(k), fixedPowerOfTenHigh(k))
+        val ten = longArrayOf(powerOfTen128Lo(k), powerOfTen128Hi(k))
         val w = LongArray(5)
         mul_u64Array(w, 0, y, 3, ten, 2)
         for (i in 0 until 6) {
@@ -463,7 +463,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
         guess = if (k > 0) k else (if (a.sci < 0) a.sci else 0)
     } else {
         val j = (15 - k) shr 4
-        val unit = longArrayOf(fixedPowerOfTenLow(16 * j + k))
+        val unit = longArrayOf(powerOfTen128Lo(16 * j + k))
         val scaled = LongArray(4)
         val w = LongArray(8)
         mul_u64Array(scaled, 0, y, 3, unit, 1)
@@ -480,7 +480,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
 /** s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits (the C's divideByLn2). */
 private fun divideByLn2(s: LongArray) {
     val p = LongArray(8)
-    mul_u64Array(p, 0, s, 4, FIXED_INVLN2_HIGH, 4)
+    mul_u64Array(p, 0, s, 4, FIXED_INVLN2_HI, 4)
     for (i in 0 until 4) {
         s[i] = p[i + 4]
     }
@@ -489,7 +489,7 @@ private fun divideByLn2(s: LongArray) {
 /** s = s / ln 10 (the C's divideByLn10). */
 private fun divideByLn10(s: LongArray) {
     val p = LongArray(8)
-    mul_u64Array(p, 0, s, 4, FIXED_INVLN10_HIGH, 4)
+    mul_u64Array(p, 0, s, 4, FIXED_INVLN10_HI, 4)
     for (i in 0 until 4) {
         s[i] = p[i + 4]
     }
@@ -563,8 +563,8 @@ internal fun fixedPointLog(x: Decimal128, base: Int, rounding: Int, ctxnull: Con
     val cLo = a.cLo
     val cHi = a.cHi
     if ((a.q <= 0) && (a.q >= -34)) {
-        val oneLo = fixedPowerOfTenLow(-a.q)
-        val oneHi = fixedPowerOfTenHigh(-a.q)
+        val oneLo = powerOfTen128Lo(-a.q)
+        val oneHi = powerOfTen128Hi(-a.q)
         val below = isBelow128(cLo, cHi, oneLo, oneHi)
         val dLo: Long
         val dHi: Long
@@ -624,8 +624,8 @@ internal fun fixedPointLogOnePlus(x: Decimal128, base: Int, rounding: Int, ctxnu
         return logNear1(base, a.cLo, a.cHi, q, a.neg, rounding, ctxnull)
     }
     if (q < 0) {
-        val oneLo = fixedPowerOfTenLow(-q)
-        val oneHi = fixedPowerOfTenHigh(-q)
+        val oneLo = powerOfTen128Lo(-q)
+        val oneHi = powerOfTen128Hi(-q)
         if (isBelow128(a.cLo, a.cHi, (oneLo ushr 16) or (oneHi shl 48), oneHi ushr 16)) {
             return logNear1(base, a.cLo, a.cHi, q, a.neg, rounding, ctxnull)
         }

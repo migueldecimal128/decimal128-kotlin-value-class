@@ -60,7 +60,7 @@ private fun rmp10_192_dw2(k: Int): Long {
 }
 
 // True iff any of the low `n` bits (0 <= n < 256) of x are set.
-private fun lowBitsNonZero_192(d0: Long, d1: Long, d2: Long, d3: Long, n: Int): Boolean {
+private fun loBitsNonZero_192(d0: Long, d1: Long, d2: Long, d3: Long, n: Int): Boolean {
     if (n <= 0) {
         return false
     }
@@ -105,7 +105,7 @@ fun divPow10_q128res_192_recipmul(xDw0: Long, xDw1: Long, xDw2: Long, xDw3: Long
         val a0 = shrLimb192(xDw0, xDw1, xDw2, xDw3, sh, 0)
         val a1 = shrLimb192(xDw0, xDw1, xDw2, xDw3, sh, 1)
         val a2 = shrLimb192(xDw0, xDw1, xDw2, xDw3, sh, 2)
-        val stickyAlfa = lowBitsNonZero_192(xDw0, xDw1, xDw2, xDw3, sh)
+        val stickyAlfa = loBitsNonZero_192(xDw0, xDw1, xDw2, xDw3, sh)
 
         // P = A * M  (384-bit comba), A = (a0,a1,a2), M = (m0,m1,m2). The 192-bit
         // running sum is acc0:acc1:acc2 (low->high); each mac adds one 64x64->128
@@ -170,9 +170,9 @@ fun divPow10_q128res_192_recipmul(xDw0: Long, xDw1: Long, xDw2: Long, xDw3: Long
 
         // stickyBeta = (P mod 2^S192) >= M: low s192 bits of pHi nonzero
         // (fraction >= 2^192 > M), else compare the low 192 bits (pLo) vs M.
-        val highFrac = lowBitsNonZero_192(r3, r4, r5, 0L, s192)
+        val hiFrac = loBitsNonZero_192(r3, r4, r5, 0L, s192)
         val pLoGeM = cmp_int_256x256(r0, r1, r2, 0L, m0, m1, m2, 0L) >= 0
-        val sticky = stickyAlfa || highFrac || pLoGeM
+        val sticky = stickyAlfa || hiFrac || pLoGeM
 
         val residue = if (roundBit && sticky) {
             RESIDUE_GT_HALF

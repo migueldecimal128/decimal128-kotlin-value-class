@@ -258,8 +258,8 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
     }
     // |x - 1|, exactly when q is from -34 to 0
     var less = if ((q <= 0) && (q >= -34)) {
-        val tLo = fixedPowerOfTenLow(-q)
-        val tHi = fixedPowerOfTenHigh(-q)
+        val tLo = powerOfTen128Lo(-q)
+        val tHi = powerOfTen128Hi(-q)
         if (isBelow128(cLo, cHi, tLo, tHi)) {
             decimalValue(tLo - cLo, tHi - cHi - (if (unsignedLT(tLo, cLo)) 1L else 0L), q)
         } else {

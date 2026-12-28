@@ -100,7 +100,7 @@ internal class Base2FloatArithmetic(val bn: Int) {
     /** a / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide (the C's divPow10w). */
     fun divPow10w(a: Base2Float, k: Int): Base2Float {
         val q = LongArray(bn + 2)
-        val d = fixedPowerOfTenLow(k)
+        val d = powerOfTen128Lo(k)
         var r = 0L
         for (i in bn + 1 downTo 0) {
             val lo = if (i >= 2) a.w[i - 2] else 0L
@@ -207,7 +207,7 @@ internal class Base2FloatArithmetic(val bn: Int) {
         if (n <= 76) {
             while (n > 0) {
                 val t = if (n < 19) n else 19
-                a = if (j < 0) divPow10w(a, t) else mulw(a, fixedPowerOfTenLow(t))
+                a = if (j < 0) divPow10w(a, t) else mulw(a, powerOfTen128Lo(t))
                 n -= 19
             }
             return a

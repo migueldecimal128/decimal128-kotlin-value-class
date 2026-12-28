@@ -73,7 +73,7 @@ private fun hyperbolic(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?)
     val q = d128_qExp(x)
     val n = digitLen_u128(cLo, cHi)
     if ((fn == HYPERBOLIC_FUNCTION_ACOSH) || (fn == HYPERBOLIC_FUNCTION_ATANH)) {
-        val one = (q + n == 1) && (cLo == fixedPowerOfTenLow(n - 1)) && (cHi == fixedPowerOfTenHigh(n - 1))
+        val one = (q + n == 1) && (cLo == powerOfTen128Lo(n - 1)) && (cHi == powerOfTen128Hi(n - 1))
         val below = q + n < 1
         if (one && (fn == HYPERBOLIC_FUNCTION_ATANH)) {
             return ctxSignalDivByZero_ctxnull(ctxnull, neg)

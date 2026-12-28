@@ -123,10 +123,10 @@ private class Base2FloatKernel(val bn: Int) {
         val neg = v0.neg
         val v = Base2Float(v0.w, v0.e, false)
         var d = floor((v.e.toDouble() - 1) * 0.30102999566398120).toInt()
-        val t33Lo = fixedPowerOfTenLow(33)
-        val t33Hi = fixedPowerOfTenHigh(33)
-        val t34Lo = fixedPowerOfTenLow(34)
-        val t34Hi = fixedPowerOfTenHigh(34)
+        val t33Lo = powerOfTen128Lo(33)
+        val t33Hi = powerOfTen128Hi(33)
+        val t34Lo = powerOfTen128Lo(34)
+        val t34Hi = powerOfTen128Hi(34)
         for (tries in 0 until 4) {
             val y = a.pow10(v, 33 - d)
             if ((y.e < 100) || (y.e > 127)) {
@@ -190,8 +190,8 @@ private class Base2FloatKernel(val bn: Int) {
             v = if (fn == HYPERBOLIC_FUNCTION_TANH) a.div(diff, sum) else a.scale(if (fn == HYPERBOLIC_FUNCTION_SINH) diff else sum, -1)
         } else {
             // |x - 1| exactly, for x near 1
-            val unitLo = if ((q <= 0) && (q >= -34)) fixedPowerOfTenLow(-q) else 0L
-            val unitHi = if ((q <= 0) && (q >= -34)) fixedPowerOfTenHigh(-q) else 0L
+            val unitLo = if ((q <= 0) && (q >= -34)) powerOfTen128Lo(-q) else 0L
+            val unitHi = if ((q <= 0) && (q >= -34)) powerOfTen128Hi(-q) else 0L
             var less = if ((unitLo or unitHi) != 0L) {
                 if (isBelow128(unitLo, unitHi, cLo, cHi)) {
                     a.pow10(a.of128(cLo - unitLo, cHi - unitHi - (if (unsignedLT(cLo, unitLo)) 1L else 0L)), q)
@@ -253,7 +253,7 @@ private class Base2FloatKernel(val bn: Int) {
         mul_u64Array(w, 0, BASE2_FLOAT_INV_PI.copyOfRange(BASE2_FLOAT_INV_PI_WORDS - n, BASE2_FLOAT_INV_PI_WORDS), n, cw, 2)
         while (q < 0) {
             val k = if (q > -19) -q else 19
-            val t = fixedPowerOfTenLow(k)
+            val t = powerOfTen128Lo(k)
             var r = 0L
             for (i in n + 1 downTo 0) {
                 val qi = udiv128Pow10(r, w[i], k)
@@ -266,7 +266,7 @@ private class Base2FloatKernel(val bn: Int) {
             q += 19
         }
         while (q > 0) { // only the lowest word of the integer is kept
-            val t = fixedPowerOfTenLow(if (q < 19) q else 19)
+            val t = powerOfTen128Lo(if (q < 19) q else 19)
             var carry = 0L
             for (i in 0..n) {
                 val lo = w[i] * t
@@ -353,8 +353,8 @@ private class Base2FloatKernel(val bn: Int) {
             val q = if (fn == ARC_FUNCTION_ASIN) yq else xq
             var less = a.sub(one, arg)
             if ((q <= 0) && (q >= -34)) { // exact, near 1
-                val tLo = fixedPowerOfTenLow(-q)
-                val tHi = fixedPowerOfTenHigh(-q)
+                val tLo = powerOfTen128Lo(-q)
+                val tHi = powerOfTen128Hi(-q)
                 less = a.pow10(a.of128(tLo - cLo, tHi - cHi - (if (unsignedLT(tLo, cLo)) 1L else 0L)), q)
             }
             val root = a.sqrt(a.mul(less, a.add(one, arg)))

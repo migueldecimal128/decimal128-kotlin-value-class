@@ -632,15 +632,15 @@ internal val TRIG_ODD_INV: Array<LongArray> = arrayOf(
 // pi/2, 3pi/4 and pi as c * 10^-33 and pi/4 as c * 10^-34, c their first 34 digits (low word,
 // high word), and whether the rest is above a half of the last digit: the special values of atan and
 // atan2 (fixedNudge rounds them)
-internal val TRIG_DEC_PI_OVER_4_C_LOW: Long = 0x52dbd57c41610ee5uL.toLong()
-internal val TRIG_DEC_PI_OVER_4_C_HIGH: Long = 0x0001833b2f5af8a3uL.toLong()
+internal val TRIG_DEC_PI_OVER_4_C_LO: Long = 0x52dbd57c41610ee5uL.toLong()
+internal val TRIG_DEC_PI_OVER_4_C_HI: Long = 0x0001833b2f5af8a3uL.toLong()
 internal const val TRIG_DEC_PI_OVER_4_ABOVE_HALF: Boolean = false
-internal val TRIG_DEC_PI_OVER_2_C_LOW: Long = 0xdd5f2ab27379cfc7uL.toLong()
-internal val TRIG_DEC_PI_OVER_2_C_HIGH: Long = 0x00004d723cabcb53uL.toLong()
+internal val TRIG_DEC_PI_OVER_2_C_LO: Long = 0xdd5f2ab27379cfc7uL.toLong()
+internal val TRIG_DEC_PI_OVER_2_C_HI: Long = 0x00004d723cabcb53uL.toLong()
 internal const val TRIG_DEC_PI_OVER_2_ABOVE_HALF: Boolean = false
-internal val TRIG_DEC_3PI_OVER_4_C_LOW: Long = 0xcc0ec00bad36b7abuL.toLong()
-internal val TRIG_DEC_3PI_OVER_4_C_HIGH: Long = 0x0000742b5b01b0fduL.toLong()
+internal val TRIG_DEC_3PI_OVER_4_C_LO: Long = 0xcc0ec00bad36b7abuL.toLong()
+internal val TRIG_DEC_3PI_OVER_4_C_HI: Long = 0x0000742b5b01b0fduL.toLong()
 internal const val TRIG_DEC_3PI_OVER_4_ABOVE_HALF: Boolean = false
-internal val TRIG_DEC_PI_C_LOW: Long = 0xbabe5564e6f39f8euL.toLong()
-internal val TRIG_DEC_PI_C_HIGH: Long = 0x00009ae4795796a7uL.toLong()
+internal val TRIG_DEC_PI_C_LO: Long = 0xbabe5564e6f39f8euL.toLong()
+internal val TRIG_DEC_PI_C_HI: Long = 0x00009ae4795796a7uL.toLong()
 internal const val TRIG_DEC_PI_ABOVE_HALF: Boolean = true

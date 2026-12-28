@@ -144,7 +144,7 @@ object WrapperRosetta {
         return if (ctx != null) ctx.parseOrNaN(t) else t.toDecimal128OrNaN()
     }
 
-    /** Parse up to 32 hex digits (no prefix) to a (high64, low64) `Long` pair. */
+    /** Parse up to 32 hex digits (no prefix) to a (hi64, lo64) `Long` pair. */
     private fun hexToHiLo(hex: String): Pair<Long, Long>? {
         if (hex.isEmpty() || hex.length > 32) return null
         val padded = hex.padStart(32, '0')
@@ -154,7 +154,7 @@ object WrapperRosetta {
     }
 
     /** Parse Intel's bracketed BID form — `[hi,lo]` (two 16-hex words) or
-     *  `[hex32]` (one ≤32-hex value) — to a (high64, low64) `Long` pair. */
+     *  `[hex32]` (one ≤32-hex value) — to a (hi64, lo64) `Long` pair. */
     private fun bidHexToHiLo(s: String): Pair<Long, Long>? {
         if (!(s.startsWith("[") && s.endsWith("]"))) return null
         val parts = s.substring(1, s.length - 1).split(",")

@@ -33,7 +33,7 @@ class TestMulPow10 {
     fun mulPow10_128_128_wrapsMod2pow128() {
         for (x in x128) {
             for (p in 0..38) {
-                val expected = low128(big128(x[0], x[1]) * ten(p))
+                val expected = lo128(big128(x[0], x[1]) * ten(p))
                 val r = mulPow10_128_128(x[0], x[1], p)
                 assertEquals(expected.toString(), big128(r.dw0, r.dw1).toString(), "10^$p")
             }

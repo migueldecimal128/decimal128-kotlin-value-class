@@ -33,11 +33,11 @@ class TestU128Arith {
             for (y in samples()) {
                 val bx = big128(x)
                 val by = big128(y)
-                assertEquals(low128(bx + by).toString(),
+                assertEquals(lo128(bx + by).toString(),
                     big128(add_128_128x128(x.dw0, x.dw1, y.dw0, y.dw1)).toString())
-                assertEquals(low128(bx - by).toString(),
+                assertEquals(lo128(bx - by).toString(),
                     big128(sub_128_128x128(x.dw0, x.dw1, y.dw0, y.dw1)).toString())
-                assertEquals(low128(bx * by).toString(),
+                assertEquals(lo128(bx * by).toString(),
                     big128(mul_128_128x128(x.dw0, x.dw1, y.dw0, y.dw1)).toString())
             }
         }
@@ -65,7 +65,7 @@ class TestU128Arith {
         for (x in samples()) {
             val bx = big128(x)
             for (n in counts) {
-                assertEquals(low128(bx shl n).toString(),
+                assertEquals(lo128(bx shl n).toString(),
                     big128(shl_128_128(x.dw0, x.dw1, n)).toString(), "shl $n")
                 assertEquals((bx shr n).toString(),
                     big128(shr_128_128(x.dw0, x.dw1, n)).toString(), "shr $n")

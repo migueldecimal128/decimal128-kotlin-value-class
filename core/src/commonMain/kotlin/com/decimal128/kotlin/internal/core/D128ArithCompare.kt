@@ -100,7 +100,7 @@ private fun cmpOneWord(x: Decimal128, y: Decimal128): Int {
 // -1, 0 or 1 for x and y whose high words are equal and hold no coefficient bits:
 // the same sign and exponent, one-word coefficients. The coefficients compare as
 // they are, reversed for a negative sign (two zeros of one sign are equal).
-private fun cmpSameHighWord(x: Decimal128, y: Decimal128): Int {
+private fun cmp_sameHi64(x: Decimal128, y: Decimal128): Int {
     val xCoefficient = x.ubdLo64
     val yCoefficient = y.ubdLo64
     val order = (if (unsignedLT(yCoefficient, xCoefficient)) 1 else 0) -
@@ -111,7 +111,7 @@ private fun cmpSameHighWord(x: Decimal128, y: Decimal128): Int {
 
 // Whether x and y have equal high words that hold no coefficient bits (the test of
 // d128_add_rnd_ctxnull's inline entry): finite, one-word, the same sign and exponent.
-private fun sameHighWordOneWord(x: Decimal128, y: Decimal128): Boolean {
+private fun sameHi64_coeff64(x: Decimal128, y: Decimal128): Boolean {
     val xh = x.ubdHi64
     return ((xh xor y.ubdHi64) or (xh shl 15)) == 0L
 }
@@ -135,8 +135,8 @@ private fun cmp754SignalingSlow(x: Decimal128, y: Decimal128): Int {
 // second one-word case inline keeps a call off it (in decimal128-c it cost POWER9
 // taxi_trips and tax_preparation time).
 private fun cmp754QuietWithWordPath(x: Decimal128, y: Decimal128): Int {
-    if (sameHighWordOneWord(x, y)) {
-        return fromSignum(cmpSameHighWord(x, y))
+    if (sameHi64_coeff64(x, y)) {
+        return fromSignum(cmp_sameHi64(x, y))
     }
     if (bothOneWord(x, y)) {
         return fromSignum(cmpOneWord(x, y))
@@ -146,8 +146,8 @@ private fun cmp754QuietWithWordPath(x: Decimal128, y: Decimal128): Int {
 
 // The signaling core for the entries without a context, as the quiet one.
 private fun cmp754SignalingWithWordPath(x: Decimal128, y: Decimal128): Int {
-    if (sameHighWordOneWord(x, y)) {
-        return fromSignum(cmpSameHighWord(x, y))
+    if (sameHi64_coeff64(x, y)) {
+        return fromSignum(cmp_sameHi64(x, y))
     }
     if (bothOneWord(x, y)) {
         return fromSignum(cmpOneWord(x, y))

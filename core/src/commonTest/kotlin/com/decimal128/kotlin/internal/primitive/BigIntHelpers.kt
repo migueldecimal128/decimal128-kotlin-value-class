@@ -19,7 +19,7 @@ internal fun big128(dw0: Long, dw1: Long): BigInt = (ubig(dw1) shl 64) + ubig(dw
 internal fun big128(v: U128): BigInt = big128(v.dw0, v.dw1)
 
 // Non-negative residue mod 2^128 (the wrapping result of the U128 vocabulary).
-internal fun low128(x: BigInt): BigInt {
+internal fun lo128(x: BigInt): BigInt {
     var r = x % M128
     if (r.compareTo(BigInt.ZERO) < 0) {
         r += M128

@@ -77,8 +77,8 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
     var unitLo = 0L
     var unitHi = 0L
     if ((q <= 0) && (q >= -34)) {
-        unitLo = fixedPowerOfTenLow(-q)
-        unitHi = fixedPowerOfTenHigh(-q)
+        unitLo = powerOfTen128Lo(-q)
+        unitHi = powerOfTen128Hi(-q)
     }
     val cAboveUnit = if (cHi != unitHi) unsignedLT(unitHi, cHi) else unsignedLT(unitLo, cLo)
     val dLo: Long
@@ -146,8 +146,8 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
     if (yq >= 0) {
         val t = LongArray(4)
         if (yq <= 38) {
-            t[0] = fixedPowerOfTenLow(yq)
-            t[1] = fixedPowerOfTenHigh(yq)
+            t[0] = powerOfTen128Lo(yq)
+            t[1] = powerOfTen128Hi(yq)
         } else {
             t[0] = pow10_256_dw0(yq - 39)
             t[1] = pow10_256_dw1(yq - 39)
@@ -157,7 +157,7 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
         mul_u64Array(w, 0, p, 7, t, 4)
     } else {
         val j = (15 - yq) shr 4
-        val tens = longArrayOf(fixedPowerOfTenLow(16 * j + yq))
+        val tens = longArrayOf(powerOfTen128Lo(16 * j + yq))
         val s = LongArray(7)
         mul_u64Array(w, 0, p, 7, tens, 1)
         // The lowest word is 0, and the highest too: m yc < 2^240 2^113, and 10^15 more fits.

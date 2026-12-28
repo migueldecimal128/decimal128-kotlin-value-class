@@ -83,11 +83,11 @@ private fun multiplyWordStrings(product: LongArray, a: LongArray, aCount: Int, b
             val low = ai * bj
             val pij = product[i + j]
             val s = low + pij
-            val carryLow = if (unsignedLT(s, pij)) 1L else 0L
+            val carryLo = if (unsignedLT(s, pij)) 1L else 0L
             val s2 = s + carry
             val carrySum = if (unsignedLT(s2, carry)) 1L else 0L
             product[i + j] = s2
-            carry = high + carryLow + carrySum
+            carry = high + carryLo + carrySum
         }
         product[i + bCount] = carry
     }
@@ -105,9 +105,9 @@ private fun multiplyWordStringBySmall(words: LongArray, count: Int, factor: Long
         val high = umulHi_64_64x64(wi, factor)
         val low = wi * factor
         val s = low + carry
-        val carryLow = if (unsignedLT(s, carry)) 1L else 0L
+        val carryLo = if (unsignedLT(s, carry)) 1L else 0L
         words[i] = s
-        carry = high + carryLow
+        carry = high + carryLo
     }
     words[count] = carry
     return trimmedWordCount(words, count + 1)

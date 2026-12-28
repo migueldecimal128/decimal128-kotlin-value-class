@@ -25,12 +25,12 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // into a LongArray(2) {low, high}. shl, shr, ushr, and, or and xor bind more loosely
 // than arithmetic, so every expression that mixes them is parenthesized.
 
-/** fixedPowerOfTenLow / fixedPowerOfTenHigh are the words of 10^k, for k from 0 to 38 (the C's p10lo, p10hi). */
-internal fun fixedPowerOfTenLow(k: Int): Long {
+/** powerOfTen128Lo / powerOfTen128Hi are the words of 10^k, for k from 0 to 38 (the C's p10lo, p10hi). */
+internal fun powerOfTen128Lo(k: Int): Long {
     return pow10_128_dw0(k)
 }
 
-internal fun fixedPowerOfTenHigh(k: Int): Long {
+internal fun powerOfTen128Hi(k: Int): Long {
     return pow10_128_dw1(k)
 }
 
@@ -56,7 +56,7 @@ private fun borrowOfDifference(a: Long, b: Long, difference: Long): Long {
  * The high word of the 128-bit x * y + p + q (which cannot overflow 128 bits); its low
  * word is x * y + p + q.
  */
-internal fun multiplyAddHigh(x: Long, y: Long, p: Long, q: Long): Long {
+internal fun multiplyAddHi(x: Long, y: Long, p: Long, q: Long): Long {
     val lo = x * y
     var hi = umulHi_64_64x64(x, y)
     val s = lo + p
@@ -116,22 +116,22 @@ internal fun mul_fixed192(r: LongArray, a: LongArray, b: LongArray) {
     val b2 = b[2]
     val h = umulHi_64_64x64(a0, b0)
     val r1 = a0 * b1 + h
-    val t = multiplyAddHigh(a0, b1, h, 0L)
+    val t = multiplyAddHi(a0, b1, h, 0L)
     var r2 = a0 * b2 + t
-    var r3 = multiplyAddHigh(a0, b2, t, 0L)
-    var c = multiplyAddHigh(a1, b0, r1, 0L)
+    var r3 = multiplyAddHi(a0, b2, t, 0L)
+    var c = multiplyAddHi(a1, b0, r1, 0L)
     val n2 = a1 * b1 + r2 + c
-    c = multiplyAddHigh(a1, b1, r2, c)
+    c = multiplyAddHi(a1, b1, r2, c)
     r2 = n2
     var n3 = a1 * b2 + r3 + c
-    val r4 = multiplyAddHigh(a1, b2, r3, c)
+    val r4 = multiplyAddHi(a1, b2, r3, c)
     r3 = n3
-    c = multiplyAddHigh(a2, b0, r2, 0L)
+    c = multiplyAddHi(a2, b0, r2, 0L)
     n3 = a2 * b1 + r3 + c
-    c = multiplyAddHigh(a2, b1, r3, c)
+    c = multiplyAddHi(a2, b1, r3, c)
     r3 = n3
     val w1 = a2 * b2 + r4 + c
-    val w2 = multiplyAddHigh(a2, b2, r4, c)
+    val w2 = multiplyAddHi(a2, b2, r4, c)
     r[0] = r3
     r[1] = w1
     r[2] = w2
@@ -146,9 +146,9 @@ internal fun sqr_fixed192(r: LongArray, a: LongArray) {
     val c1 = a0 * a1
     var h = umulHi_64_64x64(a0, a1)
     val c2 = a0 * a2 + h
-    h = multiplyAddHigh(a0, a2, h, 0L)
+    h = multiplyAddHi(a0, a2, h, 0L)
     val c3 = a1 * a2 + h
-    val c4 = multiplyAddHigh(a1, a2, h, 0L)
+    val c4 = multiplyAddHi(a1, a2, h, 0L)
     val s0Hi = umulHi_64_64x64(a0, a0)
     val s1Lo = a1 * a1
     val s1Hi = umulHi_64_64x64(a1, a1)
@@ -213,7 +213,7 @@ internal fun mul_u64Array(r: LongArray, ro: Int, a: LongArray, na: Int, b: LongA
         for (j in 0 until nb) {
             val bj = b[j]
             val rij = r[ro + i + j]
-            val hi = multiplyAddHigh(ai, bj, rij, c)
+            val hi = multiplyAddHi(ai, bj, rij, c)
             r[ro + i + j] = ai * bj + rij + c
             c = hi
         }
@@ -235,7 +235,7 @@ internal fun sqr_u64Array(r: LongArray, a: LongArray, n: Int) {
         for (j in i + 1 until n) {
             val aj = a[j]
             val rij = r[i + j]
-            val hi = multiplyAddHigh(ai, aj, rij, c)
+            val hi = multiplyAddHi(ai, aj, rij, c)
             r[i + j] = ai * aj + rij + c
             c = hi
         }
@@ -291,12 +291,12 @@ internal fun neg_u64Array(a: LongArray, n: Int) {
  */
 internal fun ofDecimal_u64Array(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
     val j = (15 - q) shr 4
-    val m = fixedPowerOfTenLow(16 * j + q)
+    val m = powerOfTen128Lo(16 * j + q)
     val cw = LongArray(3)
     val h = umulHi_64_64x64(cLo, m)
     cw[0] = cLo * m
     cw[1] = cHi * m + h
-    cw[2] = multiplyAddHigh(cHi, m, h, 0L)
+    cw[2] = multiplyAddHi(cHi, m, h, 0L)
     mul_u64Array(p, 0, cw, 3, FIXED_P10[j], 4)
     return FIXED_P10_SHIFT[j]
 }
@@ -311,7 +311,7 @@ internal fun ofDecimal_fixed64_256(o: LongArray, cLo: Long, cHi: Long, q: Int) {
         o[1] = 0L
         o[2] = 0L
         o[3] = 0L
-        o[4] = cLo * fixedPowerOfTenLow(q)
+        o[4] = cLo * powerOfTen128Lo(q)
     } else {
         val p = LongArray(7)
         val sh = ofDecimal_u64Array(p, cLo, cHi, q)
@@ -325,7 +325,7 @@ internal fun ofDecimal_fixed64_256(o: LongArray, cLo: Long, cHi: Long, q: Int) {
  */
 internal fun divPow10_q128r64_128(out: LongArray, aLo: Long, aHi: Long, k: Int) {
     val hi = udiv128Pow10(0L, aHi, k)
-    out[0] = udiv128Pow10(aHi - hi * fixedPowerOfTenLow(k), aLo, k)
+    out[0] = udiv128Pow10(aHi - hi * powerOfTen128Lo(k), aLo, k)
     out[1] = hi
 }
 
@@ -474,7 +474,7 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window
     }
     val k = kk.toInt()
     val w = LongArray(5)
-    mul_u64Array(w, 0, y, 3, longArrayOf(fixedPowerOfTenLow(33), fixedPowerOfTenHigh(33)), 2)
+    mul_u64Array(w, 0, y, 3, longArrayOf(powerOfTen128Lo(33), powerOfTen128Hi(33)), 2)
     var zHi = (w[3] ushr 60) or (w[4] shl 4)
     var zLo = (w[2] ushr 60) or (w[3] shl 4)
     var frHi = (w[2] shl 4) or (w[1] ushr 60)
@@ -516,10 +516,10 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window
     }
     // The last exponent in range is left out, for rounding up to the next.
     val e10 = k + n - 33
-    val t33Lo = fixedPowerOfTenLow(33)
-    val t33Hi = fixedPowerOfTenHigh(33)
-    val t34Lo = fixedPowerOfTenLow(34)
-    val t34Hi = fixedPowerOfTenHigh(34)
+    val t33Lo = powerOfTen128Lo(33)
+    val t33Hi = powerOfTen128Hi(33)
+    val t34Lo = powerOfTen128Lo(34)
+    val t34Hi = powerOfTen128Hi(34)
     if (isBelow128(zLo, zHi, t33Lo, t33Hi) || !isBelow128(zLo, zHi, t34Lo, t34Hi) || (e10 < -6176) ||
         (e10 > 6110)
     ) {

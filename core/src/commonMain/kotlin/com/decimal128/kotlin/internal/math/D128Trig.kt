@@ -33,7 +33,7 @@ import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 // x nudged toward zero (sin, x - x^3/6) or away from it (tan, x + x^3/3), and 1 nudged down (cos,
 // 1 - x^2/2). The rest in fixed point (FixedPointTrig) for |x| below 10^38, with a 4-word series
 // behind it for |x| below 10^-3, and otherwise, or when its error bound does not decide the
-// rounding, in the wide-precision kernel (WidePrecisionKernel), whose reduction takes any
+// rounding, in the base-2 float kernel (Base2FloatKernel), whose reduction takes any
 // exponent: correctly rounded.
 
 private fun trig(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
@@ -51,7 +51,7 @@ private fun trig(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Deci
     }
     val neg = d128_signFlag(x)
     if (d128_isZero(x)) {
-        if (fn == WIDE_COS) {
+        if (fn == TRIG_FUNCTION_COS) {
             return d128_fromInt64QExp_ctxnull(1L, 0, ctxnull)
         }
         return d128_zero(neg, 0)
@@ -62,10 +62,10 @@ private fun trig(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Deci
     val q = d128_qExp(x)
     val n = digitLen_u128(cLo, cHi)
     if (q + n <= -20) { // 1 - x^2/2, or x and a term in x^3
-        if (fn == WIDE_COS) {
+        if (fn == TRIG_FUNCTION_COS) {
             return fixedNudge(false, 1L, 0L, 0, false, rounding, ctxnull)
         }
-        return fixedNudge(neg, cLo, cHi, q, fn == WIDE_TAN, rounding, ctxnull)
+        return fixedNudge(neg, cLo, cHi, q, fn == TRIG_FUNCTION_TAN, rounding, ctxnull)
     }
     if (q + n <= 38) {
         fixedPointTrig(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
@@ -73,53 +73,53 @@ private fun trig(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Deci
     if (q + n <= -3) {
         fixedPointTrigNearZero(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
     }
-    return widePrecisionTrig(fn, neg, cLo, cHi, q, rounding, ctxnull)
+    return base2FloatTrig(fn, neg, cLo, cHi, q, rounding, ctxnull)
 }
 
 internal fun d128_sin_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trig(WIDE_SIN, x, rounding, ctxnull)
+    return trig(TRIG_FUNCTION_SIN, x, rounding, ctxnull)
 }
 
 internal fun d128_sin_tte(x: Decimal128): Decimal128 {
-    return trig(WIDE_SIN, x, ROUND_TIES_TO_EVEN, null)
+    return trig(TRIG_FUNCTION_SIN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_sin_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trig(WIDE_SIN, x, rnd, null)
+    return trig(TRIG_FUNCTION_SIN, x, rnd, null)
 }
 
 internal fun d128_sin_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trig(WIDE_SIN, x, ctx.round, ctx)
+    return trig(TRIG_FUNCTION_SIN, x, ctx.round, ctx)
 }
 
 internal fun d128_cos_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trig(WIDE_COS, x, rounding, ctxnull)
+    return trig(TRIG_FUNCTION_COS, x, rounding, ctxnull)
 }
 
 internal fun d128_cos_tte(x: Decimal128): Decimal128 {
-    return trig(WIDE_COS, x, ROUND_TIES_TO_EVEN, null)
+    return trig(TRIG_FUNCTION_COS, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_cos_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trig(WIDE_COS, x, rnd, null)
+    return trig(TRIG_FUNCTION_COS, x, rnd, null)
 }
 
 internal fun d128_cos_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trig(WIDE_COS, x, ctx.round, ctx)
+    return trig(TRIG_FUNCTION_COS, x, ctx.round, ctx)
 }
 
 internal fun d128_tan_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trig(WIDE_TAN, x, rounding, ctxnull)
+    return trig(TRIG_FUNCTION_TAN, x, rounding, ctxnull)
 }
 
 internal fun d128_tan_tte(x: Decimal128): Decimal128 {
-    return trig(WIDE_TAN, x, ROUND_TIES_TO_EVEN, null)
+    return trig(TRIG_FUNCTION_TAN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_tan_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trig(WIDE_TAN, x, rnd, null)
+    return trig(TRIG_FUNCTION_TAN, x, rnd, null)
 }
 
 internal fun d128_tan_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trig(WIDE_TAN, x, ctx.round, ctx)
+    return trig(TRIG_FUNCTION_TAN, x, ctx.round, ctx)
 }

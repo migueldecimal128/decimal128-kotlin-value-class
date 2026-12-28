@@ -41,7 +41,7 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // A port of decimal128-c 853412f's D128InverseTrig.c, after decimal128-c-libbid 648b420
 // (src/bid128_trig.c, arc, atan, atan2) for the special values and the tiny arguments, with the
 // half-revolution forms added: the angle of a point, in fixed point (FixedPointTrig) or, when its
-// error bound does not decide the rounding, in the wide-precision kernel (WidePrecisionKernel).
+// error bound does not decide the rounding, in the base-2 float kernel (Base2FloatKernel).
 // Tiny arguments: asin x = x + x^3/6 + ... is x nudged away from zero, atan x = x - x^3/3 + ...
 // toward it; a tiny y/x makes atan2 a nudge of y/x, of pi or of pi/2.
 
@@ -178,7 +178,7 @@ private fun angle(
         val q = -40 - ny + nx
         val e10 = (yq - xq) - q
         fixedPointAngle(true, neg, false, ycLo, ycHi, xcLo, xcHi, q, e10, rounding, ctxnull)?.let { return it }
-        return widePrecisionAngle(WIDE_ATAN2, true, neg, false, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
+        return base2FloatAngle(ARC_FUNCTION_ATAN2, true, neg, false, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
     }
     fixedPointAngle(pi, neg, left, ycLo, ycHi, xcLo, xcHi, yq - xq, 0, rounding, ctxnull)?.let { return it }
     if (!pi && !left && (delta <= -3)) {
@@ -192,7 +192,7 @@ private fun angle(
             return quotientRounded(neg, z.zLo, z.zHi, z.e, true, rounding, ctxnull)
         }
     }
-    return widePrecisionAngle(WIDE_ATAN2, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
+    return base2FloatAngle(ARC_FUNCTION_ATAN2, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
 }
 
 /** c = (cHi:cLo) equal to 10^(n - 1): c 10^q is 1 when q + n is 1 and q at most 0. */
@@ -283,16 +283,16 @@ private fun arcSineCosine(acos: Boolean, pi: Boolean, x: Decimal128, rounding: I
         val qs = -40 - n
         val e10 = q - qs
         fixedPointAngle(true, neg, false, cLo, cHi, 1L, 0L, qs, e10, rounding, ctxnull)?.let { return it }
-        return widePrecisionAngle(WIDE_ASIN, true, neg, false, cLo, cHi, q, 0L, 0L, 0, rounding, ctxnull)
+        return base2FloatAngle(ARC_FUNCTION_ASIN, true, neg, false, cLo, cHi, q, 0L, 0L, 0, rounding, ctxnull)
     }
     fixedPointArcSinCos(acos, pi, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
     if (!acos && !pi && (sci <= -3)) {
         fixedPointArcNearZero(true, neg, cLo, cHi, 1L, 0L, q, rounding, ctxnull)?.let { return it }
     }
     if (acos) {
-        return widePrecisionAngle(WIDE_ACOS, pi, false, neg, 0L, 0L, 0, cLo, cHi, q, rounding, ctxnull)
+        return base2FloatAngle(ARC_FUNCTION_ACOS, pi, false, neg, 0L, 0L, 0, cLo, cHi, q, rounding, ctxnull)
     }
-    return widePrecisionAngle(WIDE_ASIN, pi, neg, false, cLo, cHi, q, 0L, 0L, 0, rounding, ctxnull)
+    return base2FloatAngle(ARC_FUNCTION_ASIN, pi, neg, false, cLo, cHi, q, 0L, 0L, 0, rounding, ctxnull)
 }
 
 /** c 10^k, below 10^34, into out {low, high} (the C's scaleTen). */

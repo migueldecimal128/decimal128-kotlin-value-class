@@ -17,69 +17,69 @@ import com.decimal128.kotlin.internal.primitive.verify
 import kotlin.math.floor
 import kotlin.math.ln
 
-// The wide-precision kernel: binary floating point of 6, then 12, 64-bit words
-// (WidePrecisionArithmetic), for the results the fixed-point paths cannot decide. Slow,
-// simple and right: a port of decimal128-c e8ef54e's WidePrecisionKernel.c and
-// WidePrecisionKernelBody.h, ported from decimal128-c-libbid 648b420 (src/bid_wide.c,
-// src/bid_wide_impl.h), which checks it against a 20,000-bit oracle: exp, ln, the rounding
-// test, the hyperbolic functions, its trig functions and its inverse trig functions (angle), to
-// which the half-revolution forms are added (decimal128-c 853412f).
-// Each operation is right to a few last bits; WIDE_SAFE leaves 80 bits for all of them.
+// The base-2 float kernel: Base2Float384, then Base2Float768 (Base2FloatArithmetic), for the
+// results the fixed-point paths cannot decide. Slow, simple and right: a port of decimal128-c
+// e8ef54e's Base2FloatKernel.c and Base2FloatKernelBody.h, ported from decimal128-c-libbid 648b420
+// (src/bid_wide.c, src/bid_wide_impl.h), which checks it against a 20,000-bit oracle: exp, ln, the
+// rounding test, the hyperbolic functions, its trig functions and its inverse trig functions
+// (angle), to which the half-revolution forms are added (decimal128-c 853412f).
+// Each operation is right to a few last bits; BASE2_FLOAT_SAFE_BIT_COUNT leaves 80 bits for all of
+// them.
 
-/** The hyperbolic functions (the C's WideHyperbolic). */
-internal const val WIDE_SINH: Int = 0
-internal const val WIDE_COSH: Int = 1
-internal const val WIDE_TANH: Int = 2
-internal const val WIDE_ASINH: Int = 3
-internal const val WIDE_ACOSH: Int = 4
-internal const val WIDE_ATANH: Int = 5
+/** The hyperbolic functions (the C's HyperbolicFunction). */
+internal const val HYPERBOLIC_FUNCTION_SINH: Int = 0
+internal const val HYPERBOLIC_FUNCTION_COSH: Int = 1
+internal const val HYPERBOLIC_FUNCTION_TANH: Int = 2
+internal const val HYPERBOLIC_FUNCTION_ASINH: Int = 3
+internal const val HYPERBOLIC_FUNCTION_ACOSH: Int = 4
+internal const val HYPERBOLIC_FUNCTION_ATANH: Int = 5
 
 /**
  * The half-revolution kernels: sin, cos, tan and cot of pi g, for g in (0, 1/4] after the exact
- * reduction of D128TrigPi (the C's WideTrigPi).
+ * reduction of D128TrigPi (the C's TrigPiFunction).
  */
-internal const val WIDE_SIN_PI: Int = 0
-internal const val WIDE_COS_PI: Int = 1
-internal const val WIDE_TAN_PI: Int = 2
-internal const val WIDE_COT_PI: Int = 3
+internal const val TRIG_PI_FUNCTION_SIN: Int = 0
+internal const val TRIG_PI_FUNCTION_COS: Int = 1
+internal const val TRIG_PI_FUNCTION_TAN: Int = 2
+internal const val TRIG_PI_FUNCTION_COT: Int = 3
 
-/** sin, cos and tan (the C's WideTrig). */
-internal const val WIDE_SIN: Int = 0
-internal const val WIDE_COS: Int = 1
-internal const val WIDE_TAN: Int = 2
+/** sin, cos and tan (the C's TrigFunction). */
+internal const val TRIG_FUNCTION_SIN: Int = 0
+internal const val TRIG_FUNCTION_COS: Int = 1
+internal const val TRIG_FUNCTION_TAN: Int = 2
 
-/** The inverse functions of widePrecisionAngle (the C's WideArc). */
-internal const val WIDE_ATAN2: Int = 0
-internal const val WIDE_ASIN: Int = 1
-internal const val WIDE_ACOS: Int = 2
+/** The inverse functions of base2FloatAngle (the C's ArcFunction). */
+internal const val ARC_FUNCTION_ATAN2: Int = 0
+internal const val ARC_FUNCTION_ASIN: Int = 1
+internal const val ARC_FUNCTION_ACOS: Int = 2
 
-// Constants of the wide-precision kernel, 12 words, least significant first, the top bit of
+// Constants of the base-2 float kernel, 12 words, least significant first, the top bit of
 // the last word set: decimal128-c-libbid 648b420 src/bid_wide_tables.h (make_wide_tables.py),
-// by way of decimal128-c's WidePrecisionTables.h.
+// by way of decimal128-c's Base2FloatTables.h.
 
 // ln 2, 768 fraction bits
-internal val WIDE_LN2: LongArray = longArrayOf(
+internal val BASE2_FLOAT_LN2: LongArray = longArrayOf(
     0x256fa0ec7657f74buL.toLong(), 0xb9ea9bc3b136603buL.toLong(), 0x1acbda11317c387euL.toLong(),
     0x3e96ca16224ae8c5uL.toLong(), 0x27573b291169b825uL.toLong(), 0xed2eae35c1382144uL.toLong(),
     0x559552fb4afa1b10uL.toLong(), 0xe7b876206debac98uL.toLong(), 0x8a0d175b8baafa2buL.toLong(),
     0x40f343267298b62duL.toLong(), 0xc9e3b39803f2f6afuL.toLong(), 0xb17217f7d1cf79abuL.toLong(),
 )
 
-/** The kernel at one word count, 6 or 12 (the C's WidePrecisionKernelBody.h for one BN). */
-private class WidePrecisionKernel(val bn: Int) {
-    private val a = if (bn == 6) WIDE6 else WIDE12
-    private val wideSafe = 64 * bn - 80
+/** The kernel at one word count, 6 or 12 (the C's Base2FloatKernelBody.h for one BN). */
+private class Base2FloatKernel(val bn: Int) {
+    private val a = if (bn == 6) BASE2_FLOAT_384 else BASE2_FLOAT_768
+    private val base2FloatSafeBitCount = 64 * bn - 80
 
-    fun exp(x: WideFloat): WideFloat { // |x| below 2^20
+    fun exp(x: Base2Float): Base2Float { // |x| below 2^20
         if (a.isZero(x) || (x.e < -64 * bn)) {
             return a.add(a.of(1), x)
         }
         val k = floor(a.toDouble(if (x.e < -900) a.of(0) else x) * 1.4426950408889634 + 0.5).toInt()
-        var r = a.sub(x, a.scale(a.mulw(a.load(WIDE_LN2, 0), (if (k < 0) -k else k).toLong()), 0))
+        var r = a.sub(x, a.scale(a.mulw(a.load(BASE2_FLOAT_LN2, 0), (if (k < 0) -k else k).toLong()), 0))
         if (k < 0) {
-            r = a.add(x, a.mulw(a.load(WIDE_LN2, 0), (-k).toLong()))
+            r = a.add(x, a.mulw(a.load(BASE2_FLOAT_LN2, 0), (-k).toLong()))
         }
-        r = WideFloat(r.w, r.e - 12, r.neg)
+        r = Base2Float(r.w, r.e - 12, r.neg)
         var s = a.of(1)
         for (n in 64 * bn / 12 downTo 1) {
             s = a.add(a.of(1), a.divw(a.mul(s, r), n.toLong()))
@@ -90,11 +90,11 @@ private class WidePrecisionKernel(val bn: Int) {
         return a.scale(s, k)
     }
 
-    fun ln(x0: WideFloat): WideFloat { // x > 0
+    fun ln(x0: Base2Float): Base2Float { // x > 0
         var k = x0.e
-        var x = WideFloat(x0.w, 0, x0.neg)
+        var x = Base2Float(x0.w, 0, x0.neg)
         if (a.toDouble(x) < 0.7) {
-            x = WideFloat(x.w, 1, x.neg)
+            x = Base2Float(x.w, 1, x.neg)
             k--
         }
         val y = a.ofDouble(ln(a.toDouble(x)))
@@ -106,8 +106,8 @@ private class WidePrecisionKernel(val bn: Int) {
             }
             s = a.mul(s, t)
         }
-        val l0 = a.mulw(a.load(WIDE_LN2, 0), (if (k < 0) -k else k).toLong())
-        val l = WideFloat(l0.w, l0.e, k < 0)
+        val l0 = a.mulw(a.load(BASE2_FLOAT_LN2, 0), (if (k < 0) -k else k).toLong())
+        val l = Base2Float(l0.w, l0.e, k < 0)
         // Near 1, where they would cancel, k is 0.
         return a.add(l, a.add(y, s))
     }
@@ -116,12 +116,12 @@ private class WidePrecisionKernel(val bn: Int) {
      * Rounds v, whose error is below 2^(v.e - safe). null when undecided; 12 words take the
      * result as it is.
      */
-    fun round(v0: WideFloat, safe: Int, rounding: Int, ctxnull: Context?): Decimal128? {
+    fun round(v0: Base2Float, safe: Int, rounding: Int, ctxnull: Context?): Decimal128? {
         if (a.isZero(v0) || ((safe < 130) && (bn != 12))) {
             return null
         }
         val neg = v0.neg
-        val v = WideFloat(v0.w, v0.e, false)
+        val v = Base2Float(v0.w, v0.e, false)
         var d = floor((v.e.toDouble() - 1) * 0.30102999566398120).toInt()
         val t33Lo = fixedPowerOfTenLow(33)
         val t33Hi = fixedPowerOfTenHigh(33)
@@ -177,17 +177,17 @@ private class WidePrecisionKernel(val bn: Int) {
     fun hyperbolic(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?): Decimal128? {
         val x = a.pow10(a.of128(cLo, cHi), q)
         val one = a.of(1)
-        var v: WideFloat
-        var safe = wideSafe
-        if ((fn == WIDE_SINH) || (fn == WIDE_COSH) || (fn == WIDE_TANH)) {
+        var v: Base2Float
+        var safe = base2FloatSafeBitCount
+        if ((fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_COSH) || (fn == HYPERBOLIC_FUNCTION_TANH)) {
             val e = exp(x)
             val i = a.inv(e)
             val sum = a.add(e, i)
             val diff = a.sub(e, i)
-            if (fn != WIDE_COSH) {
+            if (fn != HYPERBOLIC_FUNCTION_COSH) {
                 safe -= e.e - diff.e // for a small x
             }
-            v = if (fn == WIDE_TANH) a.div(diff, sum) else a.scale(if (fn == WIDE_SINH) diff else sum, -1)
+            v = if (fn == HYPERBOLIC_FUNCTION_TANH) a.div(diff, sum) else a.scale(if (fn == HYPERBOLIC_FUNCTION_SINH) diff else sum, -1)
         } else {
             // |x - 1| exactly, for x near 1
             val unitLo = if ((q <= 0) && (q >= -34)) fixedPowerOfTenLow(-q) else 0L
@@ -201,23 +201,23 @@ private class WidePrecisionKernel(val bn: Int) {
             } else {
                 a.sub(x, one)
             }
-            less = WideFloat(less.w, less.e, false)
-            if (fn == WIDE_ATANH) {
+            less = Base2Float(less.w, less.e, false)
+            if (fn == HYPERBOLIC_FUNCTION_ATANH) {
                 v = a.scale(ln(a.div(a.add(one, x), less)), -1)
             } else {
-                val sq = if (fn == WIDE_ACOSH) a.mul(less, a.add(x, one)) else a.add(a.sqr(x), one)
+                val sq = if (fn == HYPERBOLIC_FUNCTION_ACOSH) a.mul(less, a.add(x, one)) else a.add(a.sqr(x), one)
                 v = ln(a.add(x, a.sqrt(sq)))
             }
             if (v.e < 0) {
                 safe += v.e - 1 // the logarithm of a value near 1
             }
         }
-        v = WideFloat(v.w, v.e, neg)
+        v = Base2Float(v.w, v.e, neg)
         return round(v, safe, rounding, ctxnull)
     }
 
     /** sin a, for 0 <= a <= pi/2 */
-    fun sin(x: WideFloat): WideFloat {
+    fun sin(x: Base2Float): Base2Float {
         val q = a.sqr(x)
         var s = a.of(1)
         for (n in 12 * bn + 12 downTo 1) {
@@ -229,15 +229,15 @@ private class WidePrecisionKernel(val bn: Int) {
     /** fn of pi g, g = n 10^-k / 2^a in (0, 1/4]: sin pi g, and cos pi g as sin pi (1/2 - g). */
     fun trigPi(fn: Int, neg: Boolean, nLo: Long, nHi: Long, k: Int, aShift: Int, rounding: Int, ctxnull: Context?): Decimal128? {
         val g = a.scale(a.pow10(a.of128(nLo, nHi), -k), -aShift)
-        val pi = a.load(WIDE_PI, 2)
+        val pi = a.load(BASE2_FLOAT_PI, 2)
         val sn = sin(a.mul(pi, g))
         var v = sn
-        if (fn != WIDE_SIN_PI) {
+        if (fn != TRIG_PI_FUNCTION_SIN) {
             val cs = sin(a.mul(pi, a.sub(a.scale(a.of(1), -1), g)))
-            v = if (fn == WIDE_COS_PI) cs else if (fn == WIDE_TAN_PI) a.div(sn, cs) else a.div(cs, sn)
+            v = if (fn == TRIG_PI_FUNCTION_COS) cs else if (fn == TRIG_PI_FUNCTION_TAN) a.div(sn, cs) else a.div(cs, sn)
         }
-        v = WideFloat(v.w, v.e, neg)
-        return round(v, wideSafe, rounding, ctxnull)
+        v = Base2Float(v.w, v.e, neg)
+        return round(v, base2FloatSafeBitCount, rounding, ctxnull)
     }
 
     /**
@@ -245,12 +245,12 @@ private class WidePrecisionKernel(val bn: Int) {
      * whether f is above 1/2, and 1/2 less that distance. |x| = c 10^q at least 10^-21. The 7
      * words beyond bn cover 126 bits that a distance can lose, 70 for a small x, and c's 113.
      */
-    fun turns(cLo: Long, cHi: Long, q0: Int, plusHalf: Boolean): WideTurns {
+    fun turns(cLo: Long, cHi: Long, q0: Int, plusHalf: Boolean): Base2FloatTurns {
         var q = q0
-        val w = LongArray(WIDE_INV_PI_WORDS + 2)
+        val w = LongArray(BASE2_FLOAT_INV_PI_WORDS + 2)
         val cw = longArrayOf(cLo, cHi)
         val n = bn + 7 + (if (q > 0) q * 10 / 192 + 1 else 0) // log2(10) / 64 is below 10 / 192
-        wordsMultiply(w, 0, WIDE_INV_PI.copyOfRange(WIDE_INV_PI_WORDS - n, WIDE_INV_PI_WORDS), n, cw, 2)
+        wordsMultiply(w, 0, BASE2_FLOAT_INV_PI.copyOfRange(BASE2_FLOAT_INV_PI_WORDS - n, BASE2_FLOAT_INV_PI_WORDS), n, cw, 2)
         while (q < 0) {
             val k = if (q > -19) -q else 19
             val t = fixedPowerOfTenLow(k)
@@ -290,20 +290,20 @@ private class WidePrecisionKernel(val bn: Int) {
         val d = a.norm(w, n, 0, false)
         wordsNegate(w, n)
         w[n - 1] = w[n - 1] xor Long.MIN_VALUE
-        return WideTurns(d, odd, above, a.norm(w, n, 0, false))
+        return Base2FloatTurns(d, odd, above, a.norm(w, n, 0, false))
     }
 
     /** sin, cos or tan of x = (-1)^xneg c 10^q: decimal128-c-libbid's trig. */
     fun trig(fn: Int, xneg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?): Decimal128? {
-        val pi = a.load(WIDE_PI, 2)
-        val t = turns(cLo, cHi, q, fn == WIDE_COS)
+        val pi = a.load(BASE2_FLOAT_PI, 2)
+        val t = turns(cLo, cHi, q, fn == TRIG_FUNCTION_COS)
         var v = sin(a.mul(pi, t.distance))
-        if (fn == WIDE_TAN) {
+        if (fn == TRIG_FUNCTION_TAN) {
             v = a.div(v, sin(a.mul(pi, t.toHalf)))
         }
-        val neg = if (fn == WIDE_SIN) (xneg != t.odd) else if (fn == WIDE_COS) t.odd else (xneg != t.above)
-        v = WideFloat(v.w, v.e, neg)
-        return round(v, wideSafe, rounding, ctxnull)
+        val neg = if (fn == TRIG_FUNCTION_SIN) (xneg != t.odd) else if (fn == TRIG_FUNCTION_COS) t.odd else (xneg != t.above)
+        v = Base2Float(v.w, v.e, neg)
+        return round(v, base2FloatSafeBitCount, rounding, ctxnull)
     }
 
     /**
@@ -311,7 +311,7 @@ private class WidePrecisionKernel(val bn: Int) {
      * double. A t below 2^-64 bn is its own arctangent to more than bn words (atan t = t - t^3/3
      * + ...).
      */
-    fun atan(t0: WideFloat): WideFloat {
+    fun atan(t0: Base2Float): Base2Float {
         var t = t0
         if (a.isZero(t) || (t.e < -64 * bn)) {
             return t
@@ -319,7 +319,7 @@ private class WidePrecisionKernel(val bn: Int) {
         val y = a.ofDouble(kotlin.math.atan(a.toDouble(t)))
         if (!a.isZero(y)) {
             val sn = sin(y)
-            val cs = sin(a.sub(a.load(WIDE_PI, 1), y))
+            val cs = sin(a.sub(a.load(BASE2_FLOAT_PI, 1), y))
             t = a.div(a.sub(a.mul(t, cs), sn), a.add(cs, a.mul(t, sn)))
         }
         if (a.isZero(t)) {
@@ -346,11 +346,11 @@ private class WidePrecisionKernel(val bn: Int) {
         var y = a.pow10(a.of128(ycLo, ycHi), yq)
         var x = a.pow10(a.of128(xcLo, xcHi), xq)
         val one = a.of(1)
-        if (fn != WIDE_ATAN2) {
-            val arg = if (fn == WIDE_ASIN) y else x
-            val cLo = if (fn == WIDE_ASIN) ycLo else xcLo
-            val cHi = if (fn == WIDE_ASIN) ycHi else xcHi
-            val q = if (fn == WIDE_ASIN) yq else xq
+        if (fn != ARC_FUNCTION_ATAN2) {
+            val arg = if (fn == ARC_FUNCTION_ASIN) y else x
+            val cLo = if (fn == ARC_FUNCTION_ASIN) ycLo else xcLo
+            val cHi = if (fn == ARC_FUNCTION_ASIN) ycHi else xcHi
+            val q = if (fn == ARC_FUNCTION_ASIN) yq else xq
             var less = a.sub(one, arg)
             if ((q <= 0) && (q >= -34)) { // exact, near 1
                 val tLo = fixedPowerOfTenLow(-q)
@@ -358,42 +358,42 @@ private class WidePrecisionKernel(val bn: Int) {
                 less = a.pow10(a.of128(tLo - cLo, tHi - cHi - (if (unsignedLT(tLo, cLo)) 1L else 0L)), q)
             }
             val root = a.sqrt(a.mul(less, a.add(one, arg)))
-            if (fn == WIDE_ASIN) {
+            if (fn == ARC_FUNCTION_ASIN) {
                 x = root
             } else {
                 y = root
             }
         }
         val d = a.sub(x, y)
-        val half = a.load(WIDE_PI, 1)
+        val half = a.load(BASE2_FLOAT_PI, 1)
         var v = if (d.neg) a.sub(half, atan(a.div(x, y))) else atan(a.div(y, x))
         if (left) {
-            v = a.sub(a.load(WIDE_PI, 2), v)
+            v = a.sub(a.load(BASE2_FLOAT_PI, 2), v)
         }
         if (pi) {
-            v = a.div(v, a.load(WIDE_PI, 2))
+            v = a.div(v, a.load(BASE2_FLOAT_PI, 2))
         }
-        v = WideFloat(v.w, v.e, neg)
-        return round(v, wideSafe, rounding, ctxnull)
+        v = Base2Float(v.w, v.e, neg)
+        return round(v, base2FloatSafeBitCount, rounding, ctxnull)
     }
 }
 
 /** The C's turns' results: the distance, whether k is odd, whether f is above 1/2, and 1/2 less the distance. */
-private class WideTurns(val distance: WideFloat, val odd: Boolean, val above: Boolean, val toHalf: WideFloat)
+private class Base2FloatTurns(val distance: Base2Float, val odd: Boolean, val above: Boolean, val toHalf: Base2Float)
 
-private val WIDE_KERNEL6 = WidePrecisionKernel(6)
-private val WIDE_KERNEL12 = WidePrecisionKernel(12)
+private val BASE2_FLOAT_KERNEL_384 = Base2FloatKernel(6)
+private val BASE2_FLOAT_KERNEL_768 = Base2FloatKernel(12)
 
 /**
  * fn of x = (-1)^neg c 10^q, c = (cHi:cLo), correctly rounded, with every flag. |x| below 10^5
  * for sinh and cosh; not 0, and inside the domain (acosh: x > 1; atanh: |x| < 1); not an exact
- * result (the C's widePrecisionHyperbolic).
+ * result (the C's base2FloatHyperbolic).
  */
-internal fun widePrecisionHyperbolic(
+internal fun base2FloatHyperbolic(
     fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128 {
-    WIDE_KERNEL6.hyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
-    WIDE_KERNEL12.hyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_384.hyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_768.hyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
     verify("12 words round every result") { false }
     return D128_QNAN0
 }
@@ -402,26 +402,26 @@ internal fun widePrecisionHyperbolic(
  * fn of pi g, g = n 10^-k / 2^a (n = (nHi:nLo) nonzero, k at least 1, a 0 or 1) in (0, 1/4], with
  * the sign neg, correctly rounded, with every flag. Never an exact result (D128TrigPi takes
  * those), and for cos, g at least 10^-18 (D128TrigPi nudges 1 below that) (the C's
- * widePrecisionTrigPi).
+ * base2FloatTrigPi).
  */
-internal fun widePrecisionTrigPi(
+internal fun base2FloatTrigPi(
     fn: Int, neg: Boolean, nLo: Long, nHi: Long, k: Int, a: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128 {
-    WIDE_KERNEL6.trigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
-    WIDE_KERNEL12.trigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_384.trigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_768.trigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
     verify("12 words round every result") { false }
     return D128_QNAN0
 }
 
 /**
  * sin, cos or tan of x = (-1)^xneg c 10^q, c nonzero and |x| at least 10^-21, correctly rounded,
- * with every flag (the C's widePrecisionTrig).
+ * with every flag (the C's base2FloatTrig).
  */
-internal fun widePrecisionTrig(
+internal fun base2FloatTrig(
     fn: Int, xneg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128 {
-    WIDE_KERNEL6.trig(fn, xneg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
-    WIDE_KERNEL12.trig(fn, xneg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_384.trig(fn, xneg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_768.trig(fn, xneg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
     verify("12 words round every result") { false }
     return D128_QNAN0
 }
@@ -431,14 +431,14 @@ internal fun widePrecisionTrig(
  * half-revolutions if pi, with the sign neg, correctly rounded, with every flag: atan2 (atan is
  * atan2(y, 1)); for asin, y = c 10^q is the argument and x the root of 1 - y^2; for acos, x is
  * |argument| and y the root of 1 - x^2. Not both of x and y are 0; asin and acos of an argument
- * below 1 in magnitude; never an exact result (the C's widePrecisionAngle).
+ * below 1 in magnitude; never an exact result (the C's base2FloatAngle).
  */
-internal fun widePrecisionAngle(
+internal fun base2FloatAngle(
     fn: Int, pi: Boolean, neg: Boolean, left: Boolean, ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long,
     xq: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128 {
-    WIDE_KERNEL6.angle(fn, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)?.let { return it }
-    WIDE_KERNEL12.angle(fn, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_384.angle(fn, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)?.let { return it }
+    BASE2_FLOAT_KERNEL_768.angle(fn, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)?.let { return it }
     verify("12 words round every result") { false }
     return D128_QNAN0
 }

@@ -8,32 +8,35 @@ import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import kotlin.math.sqrt
 
-// Binary floating point of bn 64-bit words: add, multiply, divide, square root and times a
-// power of ten, each right to a few last bits. A port of decimal128-c e8ef54e's
-// WidePrecisionArithmeticBody.h, which C includes once for each word count (4, 6 and 12);
-// here one WidePrecisionArithmetic for each (WIDE4, WIDE6, WIDE12), and WideFloat the number
-// type. Ported from decimal128-c-libbid 648b420 (src/bid_wide_impl.h).
-// A number is (-1)^neg * 0.w * 2^e, with the top bit of w set, or zero, with w all 0. No
-// function writes into a WideFloat's words once it is made.
+// Base2Float256, Base2Float384 and Base2Float768: radix-2 floating point whose significand is
+// 4, 6 or 12 64-bit words (bn); the number is the significand width in bits. A number is
+// (-1)^neg * 0.w * 2^e, with the top bit of w set, or zero, with w all 0; e is an int with no
+// fixed range, and there are no subnormals, infinities or NaNs. Not an IEEE 754 format.
+// The operations: add, multiply, divide, square root and times a power of ten, each right to a few
+// last bits. A port of decimal128-c e8ef54e's Base2FloatBody.h, which C includes once for each
+// width (256, 384 and 768); here one Base2FloatArithmetic for each (BASE2_FLOAT_256,
+// BASE2_FLOAT_384, BASE2_FLOAT_768), and Base2Float the number type. Ported from
+// decimal128-c-libbid 648b420 (src/bid_wide_impl.h). No function writes into a Base2Float's words
+// once it is made.
 
-/** (-1)^neg * 0.w * 2^e, w having bn words, least significant first (the C's wf). */
-internal value class WideFloat(val w: LongArray, val e: Int, val neg: Boolean)
+/** (-1)^neg * 0.w * 2^e, w having bn words, least significant first (the C's Base2Float). */
+internal value class Base2Float(val w: LongArray, val e: Int, val neg: Boolean)
 
-/** The arithmetic of bn-word WideFloats (the C's W(name) functions for one BN). */
-internal class WidePrecisionArithmetic(val bn: Int) {
-    fun isZero(a: WideFloat): Boolean {
+/** The arithmetic of bn-word Base2Floats (the C's W(name) functions for one BN). */
+internal class Base2FloatArithmetic(val bn: Int) {
+    fun isZero(a: Base2Float): Boolean {
         return a.w[bn - 1] == 0L
     }
 
     /** n words, at least bn + 1 (the C's norm). */
-    fun norm(w: LongArray, n: Int, e: Int, neg: Boolean): WideFloat {
+    fun norm(w: LongArray, n: Int, e: Int, neg: Boolean): Base2Float {
         val r = LongArray(bn)
         var top = n - 1
         while ((top >= 0) && (w[top] == 0L)) {
             top--
         }
         if (top < 0) {
-            return WideFloat(r, 0, false)
+            return Base2Float(r, 0, false)
         }
         val sh = 64 - bitLen_u64(w[top])
         for (i in 0 until bn) {
@@ -41,17 +44,17 @@ internal class WidePrecisionArithmetic(val bn: Int) {
             val lo = if (top - i - 1 >= 0) w[top - i - 1] else 0L
             r[bn - 1 - i] = if (sh == 0) hi else ((hi shl sh) or (lo ushr (64 - sh)))
         }
-        return WideFloat(r, e - 64 * (n - 1 - top) - sh, neg)
+        return Base2Float(r, e - 64 * (n - 1 - top) - sh, neg)
     }
 
-    fun of(v: Long): WideFloat {
+    fun of(v: Long): Base2Float {
         val w = LongArray(bn + 1)
         w[bn] = if (v < 0) 0L - v else v
         return norm(w, bn + 1, 64, v < 0)
     }
 
     /** The 128-bit (cHi:cLo) (the C's of128). */
-    fun of128(cLo: Long, cHi: Long): WideFloat {
+    fun of128(cLo: Long, cHi: Long): Base2Float {
         val w = LongArray(bn + 1)
         w[bn] = cHi
         w[bn - 1] = cLo
@@ -59,30 +62,30 @@ internal class WidePrecisionArithmetic(val bn: Int) {
     }
 
     /** Of 12 words (the C's load). */
-    fun load(c: LongArray, e: Int): WideFloat {
-        return WideFloat(c.copyOfRange(12 - bn, 12), e, false)
+    fun load(c: LongArray, e: Int): Base2Float {
+        return Base2Float(c.copyOfRange(12 - bn, 12), e, false)
     }
 
-    fun mul(a: WideFloat, b: WideFloat): WideFloat {
+    fun mul(a: Base2Float, b: Base2Float): Base2Float {
         val p = LongArray(2 * bn)
         wordsMultiply(p, 0, a.w, bn, b.w, bn)
         return norm(p, 2 * bn, a.e + b.e, a.neg != b.neg)
     }
 
     /** a^2, the same as mul(a, a): the exact square, normalized (the C's sqr). */
-    fun sqr(a: WideFloat): WideFloat {
+    fun sqr(a: Base2Float): Base2Float {
         val p = LongArray(2 * bn)
         wordsSquare(p, a.w, bn)
         return norm(p, 2 * bn, 2 * a.e, false)
     }
 
-    fun mulw(a: WideFloat, m: Long): WideFloat {
+    fun mulw(a: Base2Float, m: Long): Base2Float {
         val p = LongArray(bn + 1)
         wordsMultiply(p, 0, longArrayOf(m), 1, a.w, bn)
         return norm(p, bn + 1, a.e + 64, a.neg)
     }
 
-    fun divw(a: WideFloat, d: Long): WideFloat {
+    fun divw(a: Base2Float, d: Long): Base2Float {
         val q = LongArray(bn + 2)
         var r = 0L
         for (i in bn + 1 downTo 0) {
@@ -95,7 +98,7 @@ internal class WidePrecisionArithmetic(val bn: Int) {
     }
 
     /** a / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide (the C's divPow10w). */
-    fun divPow10w(a: WideFloat, k: Int): WideFloat {
+    fun divPow10w(a: Base2Float, k: Int): Base2Float {
         val q = LongArray(bn + 2)
         val d = fixedPowerOfTenLow(k)
         var r = 0L
@@ -108,15 +111,15 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         return norm(q, bn + 2, a.e, a.neg)
     }
 
-    fun negate(a: WideFloat): WideFloat {
-        return WideFloat(a.w, a.e, !a.neg)
+    fun negate(a: Base2Float): Base2Float {
+        return Base2Float(a.w, a.e, !a.neg)
     }
 
-    fun scale(a: WideFloat, n: Int): WideFloat {
-        return WideFloat(a.w, a.e + n, a.neg)
+    fun scale(a: Base2Float, n: Int): Base2Float {
+        return Base2Float(a.w, a.e + n, a.neg)
     }
 
-    fun add(a0: WideFloat, b0: WideFloat): WideFloat {
+    fun add(a0: Base2Float, b0: Base2Float): Base2Float {
         if (isZero(a0)) {
             return b0
         }
@@ -163,27 +166,27 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         return norm(x, bn + 2, a.e + 64, a.neg != (c != 0L))
     }
 
-    fun sub(a: WideFloat, b: WideFloat): WideFloat {
+    fun sub(a: Base2Float, b: Base2Float): Base2Float {
         return add(a, negate(b))
     }
 
     /** For |exponent| below 1000. */
-    fun toDouble(a: WideFloat): Double {
+    fun toDouble(a: Base2Float): Double {
         val d = scaleDoubleByPowerOfTwo(
-            unsignedToDouble(a.w[bn - 1]) + unsignedToDouble(a.w[bn - 2]) * WIDE_TWO_TO_MINUS_64, a.e - 64,
+            unsignedToDouble(a.w[bn - 1]) + unsignedToDouble(a.w[bn - 2]) * BASE2_FLOAT_TWO_TO_MINUS_64, a.e - 64,
         )
         return if (a.neg) -d else d
     }
 
-    fun ofDouble(d: Double): WideFloat {
+    fun ofDouble(d: Double): Base2Float {
         val e = frexpExponent(d)
         val m = frexpFraction(d, e)
         return scale(of(scaleDoubleByPowerOfTwo(m, 53).toLong()), e - 53)
     }
 
-    fun inv(a0: WideFloat): WideFloat {
+    fun inv(a0: Base2Float): Base2Float {
         val e = a0.e
-        val a = WideFloat(a0.w, 0, a0.neg)
+        val a = Base2Float(a0.w, 0, a0.neg)
         var r = ofDouble(1 / toDouble(a))
         var bits = 50
         while (bits < 64 * bn) {
@@ -193,12 +196,12 @@ internal class WidePrecisionArithmetic(val bn: Int) {
         return scale(r, -e)
     }
 
-    fun div(a: WideFloat, b: WideFloat): WideFloat {
+    fun div(a: Base2Float, b: Base2Float): Base2Float {
         return mul(a, inv(b))
     }
 
     /** a * 10^j */
-    fun pow10(a0: WideFloat, j: Int): WideFloat {
+    fun pow10(a0: Base2Float, j: Int): Base2Float {
         var a = a0
         var n = if (j < 0) -j else j
         if (n <= 76) {
@@ -222,12 +225,12 @@ internal class WidePrecisionArithmetic(val bn: Int) {
     }
 
     /** a >= 0 */
-    fun sqrt(a0: WideFloat): WideFloat {
+    fun sqrt(a0: Base2Float): Base2Float {
         if (isZero(a0)) {
             return a0
         }
         val half = a0.e shr 1
-        val a = WideFloat(a0.w, a0.e and 1, a0.neg)
+        val a = Base2Float(a0.w, a0.e and 1, a0.neg)
         var r = ofDouble(1 / sqrt(toDouble(a)))
         var bits = 50
         while (bits < 64 * bn) {
@@ -239,12 +242,12 @@ internal class WidePrecisionArithmetic(val bn: Int) {
     }
 }
 
-internal val WIDE4: WidePrecisionArithmetic = WidePrecisionArithmetic(4)
-internal val WIDE6: WidePrecisionArithmetic = WidePrecisionArithmetic(6)
-internal val WIDE12: WidePrecisionArithmetic = WidePrecisionArithmetic(12)
+internal val BASE2_FLOAT_256: Base2FloatArithmetic = Base2FloatArithmetic(4)
+internal val BASE2_FLOAT_384: Base2FloatArithmetic = Base2FloatArithmetic(6)
+internal val BASE2_FLOAT_768: Base2FloatArithmetic = Base2FloatArithmetic(12)
 
 /** 2^-64, the C's 0x1p-64. */
-private val WIDE_TWO_TO_MINUS_64: Double = Double.fromBits((1023L - 64L) shl 52)
+private val BASE2_FLOAT_TWO_TO_MINUS_64: Double = Double.fromBits((1023L - 64L) shl 52)
 
 /** The exponent of the C's frexp(d): d = m 2^e, m in [0.5, 1); 0 for 0. d is finite. */
 internal fun frexpExponent(d: Double): Int {
@@ -253,7 +256,7 @@ internal fun frexpExponent(d: Double): Int {
     }
     val biased = ((d.toRawBits() ushr 52) and 0x7ffL).toInt()
     if (biased == 0) { // subnormal: scale it up by 2^64 first
-        return frexpExponent(d * WIDE_TWO_TO_64) - 64
+        return frexpExponent(d * BASE2_FLOAT_TWO_TO_64) - 64
     }
     return biased - 1022
 }
@@ -263,4 +266,4 @@ internal fun frexpFraction(d: Double, e: Int): Double {
     return if (d == 0.0) d else scaleDoubleByPowerOfTwo(d, -e)
 }
 
-private val WIDE_TWO_TO_64: Double = Double.fromBits((1023L + 64L) shl 52)
+private val BASE2_FLOAT_TWO_TO_64: Double = Double.fromBits((1023L + 64L) shl 52)

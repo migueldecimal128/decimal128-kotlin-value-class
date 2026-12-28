@@ -16,7 +16,7 @@ import kotlin.math.sqrt
 // The trigonometric functions in fixed point: a port of decimal128-c 853412f's FixedPointTrig.c.
 // Like FixedPointHyperbolic's function, each returns the correctly rounded result, with its flags
 // in ctxnull, when its error bound decides the rounding, and null, with no result and no flags,
-// when it does not; the caller then takes the wide-precision kernel (WidePrecisionKernel).
+// when it does not; the caller then takes the base-2 float kernel (Base2FloatKernel).
 //
 // The half-revolution kernels: sin and cos of pi g from a table of step 1/1024 and short series
 // in 192 bits; for g below 2^-12 the series alone, on pi g normalized; tan and cot as sin times a
@@ -26,9 +26,9 @@ import kotlin.math.sqrt
 // root.
 //
 // A three-word fraction (the C's F3) is a LongArray(3), as in FixedPointExpLog; the helpers here
-// return a new one. The 4-word binary floating point is WidePrecisionArithmetic's WIDE4.
+// return a new one. The 4-word binary floating point is Base2FloatArithmetic's BASE2_FLOAT_256.
 
-private val W4: WidePrecisionArithmetic = WIDE4
+private val W4: Base2FloatArithmetic = BASE2_FLOAT_256
 
 /** 2^-64 and 2^64, the C's 0x1p-64 and 0x1p64. */
 private val TRIG_TWO_TO_MINUS_64: Double = Double.fromBits((1023L - 64L) shl 52)
@@ -85,7 +85,7 @@ private fun isTopBitSet(a: LongArray): Boolean {
  * v times 10^e10, v at least 10^-42 and below 2^128, rounded, its relative error being below
  * 2^-(window + 114) (a 34-digit value is below 2^113 units).
  */
-private fun roundValue(v: WideFloat, e10: Int, window: Int, neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128? {
+private fun roundValue(v: Base2Float, e10: Int, window: Int, neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128? {
     val m = longArrayOf(0L, v.w[0], v.w[1], v.w[2], v.w[3]) // v = m / 2^(320 - v.e)
     val guess = floor((v.e.toDouble() - 1) * 0.30102999566398120).toInt()
     val r = fixedDecimal(m, 5, 320 - v.e, guess, window) ?: return null
@@ -93,7 +93,7 @@ private fun roundValue(v: WideFloat, e10: Int, window: Int, neg: Boolean, roundi
 }
 
 /** sin t / t = 1 - t^2/3! + t^4/5! - ..., for t below 2^-9.9: ten terms leave out less than 2^-250. */
-private fun sinOverT(t2: WideFloat): WideFloat {
+private fun sinOverT(t2: Base2Float): Base2Float {
     val one = W4.of(1)
     var s = one
     for (n in 10L downTo 1L) {
@@ -103,7 +103,7 @@ private fun sinOverT(t2: WideFloat): WideFloat {
 }
 
 /** cos t = 1 - t^2/2! + t^4/4! - ... */
-private fun cosSeries(t2: WideFloat): WideFloat {
+private fun cosSeries(t2: Base2Float): Base2Float {
     val one = W4.of(1)
     var s = one
     for (n in 10L downTo 1L) {
@@ -206,7 +206,7 @@ private fun roundWords(
 }
 
 /**
- * fn of pi g for the g that widePrecisionTrigPi takes, g = n 10^-k / 2^a, n = (nHi:nLo): for
+ * fn of pi g for the g that base2FloatTrigPi takes, g = n 10^-k / 2^a, n = (nHi:nLo): for
  * cos, at least 10^-18 (the C's fixedPointTrigPi).
  */
 internal fun fixedPointTrigPi(
@@ -214,12 +214,12 @@ internal fun fixedPointTrigPi(
 ): Decimal128? {
     val sci = digitLen_u128(nLo, nHi) - k // g is below 10^sci
     if (sci <= -40) { // the series' second term is below 10^-79 of the first
-        if ((fn != WIDE_SIN_PI) && (fn != WIDE_TAN_PI)) {
+        if ((fn != TRIG_PI_FUNCTION_SIN) && (fn != TRIG_PI_FUNCTION_TAN)) {
             return null // not taken: see the caller
         }
         // pi n / 2^a / 100, times 10^(2 - k), below 10^33 for fixedDecimal: sin a little below,
         // tan a little above
-        val v = W4.divPow10w(W4.scale(W4.mul(W4.load(WIDE_PI, 2), W4.of128(nLo, nHi)), -a), 2)
+        val v = W4.divPow10w(W4.scale(W4.mul(W4.load(BASE2_FLOAT_PI, 2), W4.of128(nLo, nHi)), -a), 2)
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull)
     }
     val o = LongArray(7)
@@ -244,7 +244,7 @@ private fun trigPiOfWords(
     }
     val bits = 64 * top + bitLen_u64(o[top]) // g in [2^(bits - 1 - sh), 2^(bits - sh))
     val zg = sh - bits // g = G 2^-zg, G in [1/2, 1)
-    if ((fn == WIDE_COS_PI) && (zg >= 61)) { // 1 - (pi g)^2/2, below a tenth of a unit from 1
+    if ((fn == TRIG_PI_FUNCTION_COS) && (zg >= 61)) { // 1 - (pi g)^2/2, below a tenth of a unit from 1
         return fixedNudge(neg, 1L, 0L, 0, false, rounding, ctxnull)
     }
     if (zg >= 13) { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
@@ -291,9 +291,9 @@ private fun trigPiOfWords(
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
     val c = if ((vs[0] or vs[1] or vs[2]) == 0L) f3(-1L, -1L, -1L) else sub(f3Zero(), vs)
     return when (fn) {
-        WIDE_SIN_PI -> roundWords(sn, 192 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull)
-        WIDE_COS_PI -> roundWords(c, 192, 0, if (cap < 72) cap else 72, neg, rounding, ctxnull)
-        WIDE_TAN_PI -> // sin / cos = 2 sin (1/(2 cos))
+        TRIG_PI_FUNCTION_SIN -> roundWords(sn, 192 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull)
+        TRIG_PI_FUNCTION_COS -> roundWords(c, 192, 0, if (cap < 72) cap else 72, neg, rounding, ctxnull)
+        TRIG_PI_FUNCTION_TAN -> // sin / cos = 2 sin (1/(2 cos))
             roundWords(mul(sn, halfReciprocal(c)), 191 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull)
         else -> { // cos / sin, sin normalized to [1/2, 1) by z
             val z = 64 - bitLen_u64(sn[2])
@@ -401,7 +401,7 @@ private fun trigPiOfFraction(
  * 2^128: |x| / pi with 512 bits of 1/pi, its integer part split off exactly and its fraction
  * folded as fixedPointTrigPi's caller does, then the same kernels. The bits a fraction loses near
  * a multiple of pi/2 narrow the rounding window, so that a result it cannot decide goes to the
- * wide-precision kernel (widePrecisionTrig) (the C's fixedPointTrig).
+ * base-2 float kernel (base2FloatTrig) (the C's fixedPointTrig).
  */
 internal fun fixedPointTrig(
     fn: Int, xneg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?,
@@ -422,8 +422,8 @@ internal fun fixedPointTrig(
     val y = LongArray(10)
     wordsMultiply(y, 0, TRIG_INV_PI, 8, longArrayOf(xLo, xHi), 2)
     if (k > 34) { // |x| below 1/10: g = |x| / pi
-        val kn = if (fn == WIDE_SIN) WIDE_SIN_PI else if (fn == WIDE_COS) WIDE_COS_PI else WIDE_TAN_PI
-        return trigPiOfFraction(kn, if (fn == WIDE_COS) false else xneg, y, 0, k, rounding, ctxnull)
+        val kn = if (fn == TRIG_FUNCTION_SIN) TRIG_PI_FUNCTION_SIN else if (fn == TRIG_FUNCTION_COS) TRIG_PI_FUNCTION_COS else TRIG_PI_FUNCTION_TAN
+        return trigPiOfFraction(kn, if (fn == TRIG_FUNCTION_COS) false else xneg, y, 0, k, rounding, ctxnull)
     }
     // |x| / pi = m + N / D, D = 10^k 2^512, m odd or even: the integer part of y, below 2^112,
     // split exactly by 10^k
@@ -440,21 +440,21 @@ internal fun fixedPointTrig(
     val n4 = LongArray(10)
     val g = LongArray(10)
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
-    var neg = if (fn == WIDE_SIN) (xneg != odd) else if (fn == WIDE_COS) odd else xneg
+    var neg = if (fn == TRIG_FUNCTION_SIN) (xneg != odd) else if (fn == TRIG_FUNCTION_COS) odd else xneg
     w10Shl1(n2, n)
     if (w10Less(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
         w10Sub(n, d, n)
         w10Shl1(n2, n)
-        if (fn != WIDE_SIN) {
+        if (fn != TRIG_FUNCTION_SIN) {
             neg = !neg
         }
     }
     w10Shl1(n4, n2)
     val near = !w10Less(d, n4) // f at most 1/4
     val kn = when (fn) {
-        WIDE_SIN -> if (near) WIDE_SIN_PI else WIDE_COS_PI
-        WIDE_COS -> if (near) WIDE_COS_PI else WIDE_SIN_PI
-        else -> if (near) WIDE_TAN_PI else WIDE_COT_PI
+        TRIG_FUNCTION_SIN -> if (near) TRIG_PI_FUNCTION_SIN else TRIG_PI_FUNCTION_COS
+        TRIG_FUNCTION_COS -> if (near) TRIG_PI_FUNCTION_COS else TRIG_PI_FUNCTION_SIN
+        else -> if (near) TRIG_PI_FUNCTION_TAN else TRIG_PI_FUNCTION_COT
     }
     if (near) {
         return trigPiOfFraction(kn, neg, n, 0, k, rounding, ctxnull)
@@ -477,11 +477,11 @@ internal fun fixedPointTrigNearZero(
     val x = W4.pow10(W4.of128(cLo, cHi), q)
     val x2 = W4.sqr(x)
     val v = when (fn) {
-        WIDE_SIN -> W4.mul(x, sinOverT(x2))
-        WIDE_COS -> cosSeries(x2)
+        TRIG_FUNCTION_SIN -> W4.mul(x, sinOverT(x2))
+        TRIG_FUNCTION_COS -> cosSeries(x2)
         else -> W4.div(W4.mul(x, sinOverT(x2)), cosSeries(x2))
     }
-    return roundValue(v, 0, 130, if (fn == WIDE_COS) false else xneg, rounding, ctxnull)
+    return roundValue(v, 0, 130, if (fn == TRIG_FUNCTION_COS) false else xneg, rounding, ctxnull)
 }
 
 // MARK: - The inverse functions: the angle of a point (x, y), from atan((2j + 1)/128) and one division.
@@ -733,7 +733,7 @@ internal fun fixedPointArcNearZero(
     val t = W4.div(W4.pow10(W4.of128(ycLo, ycHi), q), W4.of128(xcLo, xcHi))
     val t2 = W4.sqr(t)
     val one = W4.of(1)
-    var s: WideFloat
+    var s: Base2Float
     if (asin) { // asin t = t (1 + t^2/6 (1 + 9 t^2/20 (1 + ...))), the ratios (2k - 1)^2 / (2k (2k + 1))
         s = one
         for (k in 13L downTo 1L) {

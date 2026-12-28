@@ -34,8 +34,8 @@ import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 // hyper): the special values of IEEE 754-2019 9.2.1; for |x| below 10^-20, x (or 1 for
 // cosh) nudged by the next term of the series; tanh of |x| from 100 up, 1 nudged down; sinh
 // and cosh of |x| from 10^5 up, overflow; the rest in fixed point (FixedPointHyperbolic) or,
-// when its error bound does not decide the rounding, in the wide-precision kernel
-// (WidePrecisionKernel): correctly rounded. None of these values is exact: a function of a
+// when its error bound does not decide the rounding, in the base-2 float kernel
+// (Base2FloatKernel): correctly rounded. None of these values is exact: a function of a
 // nonzero algebraic number with a transcendental value (Lindemann-Weierstrass).
 
 private fun hyperbolic(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
@@ -50,19 +50,19 @@ private fun hyperbolic(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?)
     }
     var neg = d128_signFlag(x)
     if (d128_isInfinite(x)) {
-        if ((fn == WIDE_ATANH) || ((fn == WIDE_ACOSH) && neg)) {
+        if ((fn == HYPERBOLIC_FUNCTION_ATANH) || ((fn == HYPERBOLIC_FUNCTION_ACOSH) && neg)) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, OUTSIDE_DOMAIN, D128_QNAN0)
         }
-        if (fn == WIDE_TANH) {
+        if (fn == HYPERBOLIC_FUNCTION_TANH) {
             return d128_fromInt64QExp_ctxnull(if (neg) -1L else 1L, 0, ctxnull)
         }
-        return if ((fn == WIDE_COSH) || !neg) D128_POS_INFINITY else D128_NEG_INFINITY
+        return if ((fn == HYPERBOLIC_FUNCTION_COSH) || !neg) D128_POS_INFINITY else D128_NEG_INFINITY
     }
     if (d128_isZero(x)) {
-        if (fn == WIDE_COSH) {
+        if (fn == HYPERBOLIC_FUNCTION_COSH) {
             return d128_fromInt64QExp_ctxnull(1L, 0, ctxnull)
         }
-        if (fn == WIDE_ACOSH) {
+        if (fn == HYPERBOLIC_FUNCTION_ACOSH) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, OUTSIDE_DOMAIN, D128_QNAN0)
         }
         return d128_zero(neg, 0)
@@ -72,130 +72,130 @@ private fun hyperbolic(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?)
     val cHi = cx.dw1
     val q = d128_qExp(x)
     val n = digitLen_u128(cLo, cHi)
-    if ((fn == WIDE_ACOSH) || (fn == WIDE_ATANH)) {
+    if ((fn == HYPERBOLIC_FUNCTION_ACOSH) || (fn == HYPERBOLIC_FUNCTION_ATANH)) {
         val one = (q + n == 1) && (cLo == fixedPowerOfTenLow(n - 1)) && (cHi == fixedPowerOfTenHigh(n - 1))
         val below = q + n < 1
-        if (one && (fn == WIDE_ATANH)) {
+        if (one && (fn == HYPERBOLIC_FUNCTION_ATANH)) {
             return ctxSignalDivByZero_ctxnull(ctxnull, neg)
         }
         if (one && !neg) {
             return d128_zero(false, 0) // acosh(1)
         }
-        if (if (fn == WIDE_ATANH) !below else (below || neg)) {
+        if (if (fn == HYPERBOLIC_FUNCTION_ATANH) !below else (below || neg)) {
             return ctxSignalInvalidOperation_ctxnull(ctxnull, OUTSIDE_DOMAIN, D128_QNAN0)
         }
     }
     if (q + n <= -20) { // 1 + x^2/2, or x and a term in x^3
-        if (fn == WIDE_COSH) {
+        if (fn == HYPERBOLIC_FUNCTION_COSH) {
             return fixedNudge(false, 1L, 0L, 0, true, rounding, ctxnull)
         }
-        return fixedNudge(neg, cLo, cHi, q, (fn == WIDE_SINH) || (fn == WIDE_ATANH), rounding, ctxnull)
+        return fixedNudge(neg, cLo, cHi, q, (fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_ATANH), rounding, ctxnull)
     }
-    if ((fn == WIDE_TANH) && (q + n > 2)) { // 1 - 2e^-2|x|
+    if ((fn == HYPERBOLIC_FUNCTION_TANH) && (q + n > 2)) { // 1 - 2e^-2|x|
         return fixedNudge(neg, 1L, 0L, 0, false, rounding, ctxnull)
     }
-    if (fn == WIDE_COSH) {
+    if (fn == HYPERBOLIC_FUNCTION_COSH) {
         neg = false
     }
-    if (((fn == WIDE_SINH) || (fn == WIDE_COSH)) && (q + n > 5)) {
+    if (((fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_COSH)) && (q + n > 5)) {
         return finalizeOverflow_ctxnull(neg, rounding, ctxnull)
     }
     fixedPointHyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)?.let { return it }
-    return widePrecisionHyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)
+    return base2FloatHyperbolic(fn, neg, cLo, cHi, q, rounding, ctxnull)
 }
 
 internal fun d128_sinh_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return hyperbolic(WIDE_SINH, x, rounding, ctxnull)
+    return hyperbolic(HYPERBOLIC_FUNCTION_SINH, x, rounding, ctxnull)
 }
 
 internal fun d128_sinh_tte(x: Decimal128): Decimal128 {
-    return hyperbolic(WIDE_SINH, x, ROUND_TIES_TO_EVEN, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_SINH, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_sinh_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return hyperbolic(WIDE_SINH, x, rnd, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_SINH, x, rnd, null)
 }
 
 internal fun d128_sinh_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return hyperbolic(WIDE_SINH, x, ctx.round, ctx)
+    return hyperbolic(HYPERBOLIC_FUNCTION_SINH, x, ctx.round, ctx)
 }
 
 internal fun d128_cosh_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return hyperbolic(WIDE_COSH, x, rounding, ctxnull)
+    return hyperbolic(HYPERBOLIC_FUNCTION_COSH, x, rounding, ctxnull)
 }
 
 internal fun d128_cosh_tte(x: Decimal128): Decimal128 {
-    return hyperbolic(WIDE_COSH, x, ROUND_TIES_TO_EVEN, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_COSH, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_cosh_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return hyperbolic(WIDE_COSH, x, rnd, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_COSH, x, rnd, null)
 }
 
 internal fun d128_cosh_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return hyperbolic(WIDE_COSH, x, ctx.round, ctx)
+    return hyperbolic(HYPERBOLIC_FUNCTION_COSH, x, ctx.round, ctx)
 }
 
 internal fun d128_tanh_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return hyperbolic(WIDE_TANH, x, rounding, ctxnull)
+    return hyperbolic(HYPERBOLIC_FUNCTION_TANH, x, rounding, ctxnull)
 }
 
 internal fun d128_tanh_tte(x: Decimal128): Decimal128 {
-    return hyperbolic(WIDE_TANH, x, ROUND_TIES_TO_EVEN, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_TANH, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_tanh_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return hyperbolic(WIDE_TANH, x, rnd, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_TANH, x, rnd, null)
 }
 
 internal fun d128_tanh_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return hyperbolic(WIDE_TANH, x, ctx.round, ctx)
+    return hyperbolic(HYPERBOLIC_FUNCTION_TANH, x, ctx.round, ctx)
 }
 
 internal fun d128_asinh_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return hyperbolic(WIDE_ASINH, x, rounding, ctxnull)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ASINH, x, rounding, ctxnull)
 }
 
 internal fun d128_asinh_tte(x: Decimal128): Decimal128 {
-    return hyperbolic(WIDE_ASINH, x, ROUND_TIES_TO_EVEN, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ASINH, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_asinh_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return hyperbolic(WIDE_ASINH, x, rnd, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ASINH, x, rnd, null)
 }
 
 internal fun d128_asinh_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return hyperbolic(WIDE_ASINH, x, ctx.round, ctx)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ASINH, x, ctx.round, ctx)
 }
 
 internal fun d128_acosh_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return hyperbolic(WIDE_ACOSH, x, rounding, ctxnull)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ACOSH, x, rounding, ctxnull)
 }
 
 internal fun d128_acosh_tte(x: Decimal128): Decimal128 {
-    return hyperbolic(WIDE_ACOSH, x, ROUND_TIES_TO_EVEN, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ACOSH, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_acosh_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return hyperbolic(WIDE_ACOSH, x, rnd, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ACOSH, x, rnd, null)
 }
 
 internal fun d128_acosh_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return hyperbolic(WIDE_ACOSH, x, ctx.round, ctx)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ACOSH, x, ctx.round, ctx)
 }
 
 internal fun d128_atanh_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return hyperbolic(WIDE_ATANH, x, rounding, ctxnull)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ATANH, x, rounding, ctxnull)
 }
 
 internal fun d128_atanh_tte(x: Decimal128): Decimal128 {
-    return hyperbolic(WIDE_ATANH, x, ROUND_TIES_TO_EVEN, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ATANH, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_atanh_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return hyperbolic(WIDE_ATANH, x, rnd, null)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ATANH, x, rnd, null)
 }
 
 internal fun d128_atanh_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return hyperbolic(WIDE_ATANH, x, ctx.round, ctx)
+    return hyperbolic(HYPERBOLIC_FUNCTION_ATANH, x, ctx.round, ctx)
 }

@@ -3,13 +3,13 @@
 
 package com.decimal128.kotlin.internal.math
 
-// Constants of the wide-precision kernel, least significant first, the top bit of the last word
-// set, transcribed by a script from decimal128-c 853412f's core/src/WidePrecisionTables.h
+// Constants of the base-2 float kernel, least significant first, the top bit of the last word
+// set, transcribed by a script from decimal128-c 853412f's core/src/Base2FloatTables.h
 // (decimal128-c-libbid 648b420 src/bid_wide_tables.h, make_wide_tables.py). Do not edit by hand.
-// WIDE_LN2 is in WidePrecisionKernel.
+// BASE2_FLOAT_LN2 is in Base2FloatKernel.
 
 // pi / 4, 768 fraction bits (pi with the exponent 2)
-internal val WIDE_PI: LongArray = longArrayOf(
+internal val BASE2_FLOAT_PI: LongArray = longArrayOf(
     0xee386bfb5a899fa6uL.toLong(), 0x0bff5cb6f406b7eduL.toLong(), 0xf44c42e9a637ed6buL.toLong(),
     0xe485b576625e7ec6uL.toLong(), 0x4fe1356d6d51c245uL.toLong(), 0x302b0a6df25f1437uL.toLong(),
     0xef9519b3cd3a431buL.toLong(), 0x514a08798e3404dduL.toLong(), 0x020bbea63b139b22uL.toLong(),
@@ -18,9 +18,9 @@ internal val WIDE_PI: LongArray = longArrayOf(
 
 // 1/pi, 338 words (21,632 fraction bits), for the reduction of sin, cos and tan of any decimal128:
 // the multiply keeps the window of it that matters (turns), and the fixed-point path the top 8 words
-internal const val WIDE_INV_PI_WORDS: Int = 338
+internal const val BASE2_FLOAT_INV_PI_WORDS: Int = 338
 
-internal val WIDE_INV_PI: LongArray = longArrayOf(
+internal val BASE2_FLOAT_INV_PI: LongArray = longArrayOf(
     0xb8f15baad4c53e00uL.toLong(), 0xaa99f8531eda1cccuL.toLong(), 0xc93a49a71c05497buL.toLong(),
     0x3c71553b2867f0aauL.toLong(), 0x7e4fd2fb951c4e34uL.toLong(), 0x1361183878020a09uL.toLong(),
     0x42cb4bb595648fc5uL.toLong(), 0x8f0de886da69c34fuL.toLong(), 0x405005b95188ae2fuL.toLong(),

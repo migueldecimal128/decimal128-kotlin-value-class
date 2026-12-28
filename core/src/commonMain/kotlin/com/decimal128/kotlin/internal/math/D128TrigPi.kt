@@ -36,19 +36,19 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // fold to g in (0, 1/4], and the result is sin, cos, tan or cot of pi g. An integer x (k at most
 // 0) and the folds that land on 0, 1/4 or 1/2 are the exact results; the rest go to the
 // fixed-point kernels (FixedPointTrig) or, when their error bound does not decide the rounding,
-// to the wide-precision kernel (WidePrecisionKernel).
+// to the base-2 float kernel (Base2FloatKernel).
 
 private const val TRIG_SIN_PI: Int = 0
 private const val TRIG_COS_PI: Int = 1
 private const val TRIG_TAN_PI: Int = 2
 
 private fun kernel(fn: Int, neg: Boolean, nLo: Long, nHi: Long, k: Int, a: Int, rounding: Int, ctxnull: Context?): Decimal128 {
-    if ((fn == WIDE_COS_PI) && (digitLen_u128(nLo, nHi) - k <= -18)) {
+    if ((fn == TRIG_PI_FUNCTION_COS) && (digitLen_u128(nLo, nHi) - k <= -18)) {
         // cos pi g = 1 - (pi g)^2/2 + ..., g below 10^-18: less than a tenth of a unit below 1
         return fixedNudge(neg, 1L, 0L, 0, false, rounding, ctxnull)
     }
     fixedPointTrigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)?.let { return it }
-    return widePrecisionTrigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)
+    return base2FloatTrigPi(fn, neg, nLo, nHi, k, a, rounding, ctxnull)
 }
 
 private fun one(neg: Boolean, ctxnull: Context?): Decimal128 {
@@ -86,7 +86,7 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
         return d128_zero(if (fn == TRIG_TAN_PI) (xneg != odd) else xneg, 0) // 9.2.1
     }
     if (k > 34) { // |x| below 1/10
-        val kn = if (fn == TRIG_SIN_PI) WIDE_SIN_PI else if (fn == TRIG_COS_PI) WIDE_COS_PI else WIDE_TAN_PI
+        val kn = if (fn == TRIG_SIN_PI) TRIG_PI_FUNCTION_SIN else if (fn == TRIG_COS_PI) TRIG_PI_FUNCTION_COS else TRIG_PI_FUNCTION_TAN
         return kernel(kn, if (fn == TRIG_COS_PI) false else xneg, cLo, cHi, k, 0, rounding, ctxnull)
     }
     // |x| = m + lo / 10^k, m odd or even
@@ -124,10 +124,10 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
             return one(neg, ctxnull)
         }
         if (isBelow128(lo4Lo, lo4Hi, dLo, dHi)) {
-            return kernel(WIDE_TAN_PI, neg, loLo, loHi, k, 0, rounding, ctxnull)
+            return kernel(TRIG_PI_FUNCTION_TAN, neg, loLo, loHi, k, 0, rounding, ctxnull)
         }
         // tan pi f = cot pi (1/2 - f)
-        return kernel(WIDE_COT_PI, neg, dLo - lo2Lo, dHi - lo2Hi - (if (unsignedLT(dLo, lo2Lo)) 1L else 0L), k, 1, rounding, ctxnull)
+        return kernel(TRIG_PI_FUNCTION_COT, neg, dLo - lo2Lo, dHi - lo2Hi - (if (unsignedLT(dLo, lo2Lo)) 1L else 0L), k, 1, rounding, ctxnull)
     }
     // sin pi (m + f) = (-1)^m sin pi f, cos pi (m + f) = (-1)^m cos pi f
     var neg = if (fn == TRIG_SIN_PI) (xneg != odd) else odd
@@ -147,7 +147,7 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
     val lo4Lo = lo2Lo shl 1
     val lo4Hi = (lo2Hi shl 1) or (lo2Lo ushr 63)
     val near = isAtMost128(lo4Lo, lo4Hi, dLo, dHi) // f at most 1/4: the kernel of the function itself
-    val kn = if ((fn == TRIG_SIN_PI) == near) WIDE_SIN_PI else WIDE_COS_PI
+    val kn = if ((fn == TRIG_SIN_PI) == near) TRIG_PI_FUNCTION_SIN else TRIG_PI_FUNCTION_COS
     if (near) {
         return kernel(kn, neg, loLo, loHi, k, 0, rounding, ctxnull)
     }

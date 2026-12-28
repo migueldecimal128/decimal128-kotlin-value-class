@@ -178,7 +178,7 @@ private fun nearZero(fn: Int, neg: Boolean, x: Base2Float, rounding: Int, ctxnul
 /** sinh, cosh and tanh */
 private fun expBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?): Decimal128? {
     val o = LongArray(5)
-    toFixed(o, cLo, cHi, q) // |x|, below 10^5 here, and at least 10^-20
+    ofDecimal_fixed64_256(o, cLo, cHi, q) // |x|, below 10^5 here, and at least 10^-20
     if ((o[4] == 0L) && ((o[3] ushr 48) == 0L)) { // below 2^-16
         return nearZero(fn, neg, decimalValue(cLo, cHi, q), rounding, ctxnull)
     }

@@ -94,7 +94,7 @@ private fun quotient(ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long, xq
     val t = longArrayOf(ycLo, ycHi)
     val qt = LongArray(2)
     while ((t[0] or t[1]) != 0L) {
-        unsignedDividePow10(qt, t[0], t[1], 1)
+        divPow10_q128r64_128(qt, t[0], t[1], 1)
         digits[ny] = (t[0] - qt[0] * 10L).toInt()
         t[0] = qt[0]
         t[1] = qt[1]

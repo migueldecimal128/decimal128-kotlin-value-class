@@ -119,7 +119,7 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
         lnCore(v, m)
         lneg = m[3] < 0
         if (lneg) {
-            wordsNegate(m, 4)
+            neg_u64Array(m, 4)
         }
     }
     val neg = lneg != yneg
@@ -141,7 +141,7 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
     val w = LongArray(11)
     val o = LongArray(5)
     p[0] = 0L // 64 more fraction bits
-    wordsMultiply(p, 1, m, 4, longArrayOf(ycLo, ycHi), 2)
+    mul_u64Array(p, 1, m, 4, longArrayOf(ycLo, ycHi), 2)
     shift += 64
     if (yq >= 0) {
         val t = LongArray(4)
@@ -154,21 +154,21 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
             t[2] = pow10_256_dw2(yq - 39)
             t[3] = pow10_256_dw3(yq - 39)
         }
-        wordsMultiply(w, 0, p, 7, t, 4)
+        mul_u64Array(w, 0, p, 7, t, 4)
     } else {
         val j = (15 - yq) shr 4
         val tens = longArrayOf(fixedPowerOfTenLow(16 * j + yq))
         val s = LongArray(7)
-        wordsMultiply(w, 0, p, 7, tens, 1)
+        mul_u64Array(w, 0, p, 7, tens, 1)
         // The lowest word is 0, and the highest too: m yc < 2^240 2^113, and 10^15 more fits.
         for (i in 0 until 7) {
             s[i] = w[i + 1]
         }
         shift -= 64
-        wordsMultiply(w, 0, s, 7, FIXED_P10[j], 4)
+        mul_u64Array(w, 0, s, 7, FIXED_P10[j], 4)
         shift += FIXED_P10_SHIFT[j]
     }
-    wordsShiftRight(o, 5, w, 11, shift - 256)
+    shr_u64Array(o, 5, w, 11, shift - 256)
 
     val r = expFixed(o, neg, 0, false, 42) ?: return null
     // The fraction after z is neither 0 nor a half (expFixed), so the residue is one of the two.

@@ -134,7 +134,7 @@ private class Base2FloatKernel(val bn: Int) {
             }
             // the value is y.w / 2^(64 bn - y.e): the integer, and the 256 bits below it
             val o = LongArray(6)
-            wordsShiftRight(o, 6, y.w, bn, if (64 * bn - y.e - 256 < 0) 0 else 64 * bn - y.e - 256)
+            shr_u64Array(o, 6, y.w, bn, if (64 * bn - y.e - 256 < 0) 0 else 64 * bn - y.e - 256)
             val zLo = o[4]
             val zHi = o[5]
             if (!isBelow128(zLo, zHi, t34Lo, t34Hi)) {
@@ -250,7 +250,7 @@ private class Base2FloatKernel(val bn: Int) {
         val w = LongArray(BASE2_FLOAT_INV_PI_WORDS + 2)
         val cw = longArrayOf(cLo, cHi)
         val n = bn + 7 + (if (q > 0) q * 10 / 192 + 1 else 0) // log2(10) / 64 is below 10 / 192
-        wordsMultiply(w, 0, BASE2_FLOAT_INV_PI.copyOfRange(BASE2_FLOAT_INV_PI_WORDS - n, BASE2_FLOAT_INV_PI_WORDS), n, cw, 2)
+        mul_u64Array(w, 0, BASE2_FLOAT_INV_PI.copyOfRange(BASE2_FLOAT_INV_PI_WORDS - n, BASE2_FLOAT_INV_PI_WORDS), n, cw, 2)
         while (q < 0) {
             val k = if (q > -19) -q else 19
             val t = fixedPowerOfTenLow(k)
@@ -285,10 +285,10 @@ private class Base2FloatKernel(val bn: Int) {
         val odd = (w[n] and 1L) != 0L
         val above = w[n - 1] < 0L
         if (above) {
-            wordsNegate(w, n)
+            neg_u64Array(w, n)
         }
         val d = a.norm(w, n, 0, false)
-        wordsNegate(w, n)
+        neg_u64Array(w, n)
         w[n - 1] = w[n - 1] xor Long.MIN_VALUE
         return Base2FloatTurns(d, odd, above, a.norm(w, n, 0, false))
     }

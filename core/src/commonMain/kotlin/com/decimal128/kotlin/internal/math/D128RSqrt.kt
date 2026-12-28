@@ -136,7 +136,7 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     val t1 = longArrayOf(pow10w(m1, 0), pow10w(m1, 1), pow10w(m1, 2), pow10w(m1, 3))
     val t2 = longArrayOf(pow10w(m2, 0), pow10w(m2, 1), pow10w(m2, 2), pow10w(m2, 3))
     val n = LongArray(8)
-    wordsMultiply(n, 0, t1, 4, t2, 4)
+    mul_u64Array(n, 0, t1, 4, t2, 4)
     val nn = rSqrtWordCount(n, 8)
     val nc = rSqrtWordCount(c, 2)
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
@@ -148,7 +148,7 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     // rem = R - s^2, at most 2s
     val sq = LongArray(8)
     val rem = LongArray(4)
-    wordsSquare(sq, s, 4)
+    sqr_u64Array(sq, s, 4)
     var b = 0L
     for (i in 0 until 4) {
         val v = r[i] - sq[i] - b
@@ -174,7 +174,7 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     } else {
         // N mod c = N - R c, below c < 2^117; 4 (N mod c) against c.
         val rc = LongArray(6)
-        wordsMultiply(rc, 0, r, 4, c, 2)
+        mul_u64Array(rc, 0, r, 4, c, 2)
         val left0 = n[0] - rc[0]
         val bl = rSqrtBorrowOut(n[0], rc[0], left0)
         val left1 = n[1] - rc[1] - bl

@@ -88,8 +88,8 @@ internal fun fixedDecimal(m: LongArray, n: Int, sh: Int, guess: Int, window: Int
         for (i in 0 until 4) {
             t[i] = pow10w(33 - d, i)
         }
-        wordsMultiply(p, 1, m, n, t, 4) // and 64 more fraction bits, so that sh + 64 >= 256
-        wordsShiftRight(o, 7, p, n + 5, sh - 192)
+        mul_u64Array(p, 1, m, n, t, 4) // and 64 more fraction bits, so that sh + 64 >= 256
+        shr_u64Array(o, 7, p, n + 5, sh - 192)
         zLo = o[4]
         zHi = o[5]
         if ((o[6] != 0L) || !isBelow128(zLo, zHi, t34Lo, t34Hi)) {
@@ -227,7 +227,7 @@ internal fun fixedPointExp(x: Decimal128, rounding: Int, ctxnull: Context?): Dec
         return null
     }
     val o = LongArray(5)
-    toFixed(o, a.cLo, a.cHi, a.q)
+    ofDecimal_fixed64_256(o, a.cLo, a.cHi, a.q)
     if (unsignedLT(14200L, o[4])) {
         return null
     }
@@ -259,12 +259,12 @@ internal fun fixedPointExp10(x: Decimal128, rounding: Int, ctxnull: Context?): D
         }
     }
     val o = LongArray(5)
-    toFixed(o, a.cLo, a.cHi, a.q)
+    ofDecimal_fixed64_256(o, a.cLo, a.cHi, a.q)
     // x = n + the fraction, which is then at least 0
     var n = o[4].toInt()
     if (a.neg) {
         n = -n - (if ((o[0] or o[1] or o[2] or o[3]) != 0L) 1 else 0)
-        wordsNegate(o, 4)
+        neg_u64Array(o, 4)
     }
     if ((n > 6144) || (n < -6144)) {
         return null
@@ -272,7 +272,7 @@ internal fun fixedPointExp10(x: Decimal128, rounding: Int, ctxnull: Context?): D
     // Times ln 10, into u. The error is below 2^-240.
     val p = LongArray(8)
     val u = LongArray(5)
-    wordsMultiply(p, 0, o, 4, FIXED_LN10, 4)
+    mul_u64Array(p, 0, o, 4, FIXED_LN10, 4)
     var carry = 0L
     for (i in 0 until 4) { // FIXED_LN10 is ln 10 - 2
         val pi = p[i + 4]
@@ -300,7 +300,7 @@ private fun carryOf(s: Long, b: Long): Long {
  */
 private fun timesLn2(o: LongArray) {
     val p = LongArray(9)
-    wordsMultiply(p, 0, o, 5, FIXED_LN2, 4)
+    mul_u64Array(p, 0, o, 5, FIXED_LN2, 4)
     for (i in 0 until 5) {
         o[i] = p[i + 4]
     }
@@ -317,7 +317,7 @@ internal fun fixedPointExp2(x: Decimal128, rounding: Int, ctxnull: Context?): De
     }
     // |x| ln 2. It is low by less than 2^-240.
     val o = LongArray(5)
-    toFixed(o, a.cLo, a.cHi, a.q)
+    ofDecimal_fixed64_256(o, a.cLo, a.cHi, a.q)
     timesLn2(o)
     if (unsignedLT(14200L, o[4])) {
         return null
@@ -334,7 +334,7 @@ internal fun fixedPointExp2(x: Decimal128, rounding: Int, ctxnull: Context?): De
  */
 private fun timesLn10(o: LongArray) {
     val p = LongArray(9)
-    wordsMultiply(p, 0, o, 5, FIXED_LN10, 4)
+    mul_u64Array(p, 0, o, 5, FIXED_LN10, 4)
     var carry = 0L
     for (i in 0 until 5) { // FIXED_LN10 is ln 10 - 2; the integer word stays below 2^15
         val pi = p[i + 4]
@@ -363,27 +363,27 @@ private fun expMinusOneNear0(
     val cut = 64 * top + bitLen_u64(p[top]) - 192
     val z = LongArray(3) // |u| = z / 2^(192 + g), and the same as a fraction
     val f = LongArray(3)
-    wordsShiftRight(z, 3, p, n, cut)
+    shr_u64Array(z, 3, p, n, cut)
     val g = sh - cut - 192
-    wordsShiftRight(f, 3, z, 3, g)
+    shr_u64Array(f, 3, z, 3, g)
     val h = FIXED_FACT[13].copyOf()
     val t = LongArray(3)
     for (k in 12 downTo 2) {
-        fixedMultiply(t, h, f)
+        mul_fixed192(t, h, f)
         if (neg) {
-            fixedSubtract(h, FIXED_FACT[k], t)
+            sub_fixed192(h, FIXED_FACT[k], t)
         } else {
-            fixedAdd(h, FIXED_FACT[k], t)
+            add_fixed192(h, FIXED_FACT[k], t)
         }
     }
-    fixedMultiply(t, f, h)
-    fixedMultiply(t, z, t)
+    mul_fixed192(t, f, h)
+    mul_fixed192(t, z, t)
     val y = LongArray(3)
     var carry = 0L
     if (neg) {
-        fixedSubtract(y, z, t)
+        sub_fixed192(y, z, t)
     } else {
-        carry = fixedAdd(y, z, t)
+        carry = add_fixed192(y, z, t)
     }
     val m = longArrayOf(y[0], y[1], y[2], carry)
     return fixedRound(m, 4, 192 + g, guess, neg, 70, rounding, ctxnull)
@@ -399,7 +399,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
         return null
     }
     val o = LongArray(5)
-    toFixed(o, a.cLo, a.cHi, a.q)
+    ofDecimal_fixed64_256(o, a.cLo, a.cHi, a.q)
     if (base == FIXED_POINT_BASE_10) {
         timesLn10(o)
     }
@@ -411,7 +411,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
         // 2^x - 1 and 10^x - 1, |u| = |x| ln base = p (ln base) / 2^(sh + 256), FIXED_LN2 being
         // ln 2 and FIXED_LN10 ln 10 - 2.
         val p = LongArray(7)
-        val sh = wordsDecimal(p, a.cLo, a.cHi, a.q)
+        val sh = ofDecimal_u64Array(p, a.cLo, a.cHi, a.q)
         if (base == FIXED_POINT_BASE_E) {
             return expMinusOneNear0(a.neg, p, 7, sh, a.sci, rounding, ctxnull)
         }
@@ -423,7 +423,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
             ln[4] = 2L
         }
         val w = LongArray(12)
-        wordsMultiply(w, 0, p, 7, ln, 5)
+        mul_u64Array(w, 0, p, 7, ln, 5)
         return expMinusOneNear0(a.neg, w, 12, sh + 256, a.sci, rounding, ctxnull)
     }
     if (if (a.neg) (o[4] >= 85L) else (o[4] >= 77L)) {
@@ -453,7 +453,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
     if (k >= 0) {
         val ten = longArrayOf(fixedPowerOfTenLow(k), fixedPowerOfTenHigh(k))
         val w = LongArray(5)
-        wordsMultiply(w, 0, y, 3, ten, 2)
+        mul_u64Array(w, 0, y, 3, ten, 2)
         for (i in 0 until 6) {
             m[i] = (if (i < 5) (w[i] shl 4) else 0L) or (if (i > 0) (w[i - 1] ushr 60) else 0L)
         }
@@ -466,10 +466,10 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
         val unit = longArrayOf(fixedPowerOfTenLow(16 * j + k))
         val scaled = LongArray(4)
         val w = LongArray(8)
-        wordsMultiply(scaled, 0, y, 3, unit, 1)
-        wordsMultiply(w, 0, scaled, 4, FIXED_P10[j], 4)
-        wordsShiftRight(m, 3, w, 8, 188 + FIXED_P10_SHIFT[j] - 192)
-        wordsNegate(m, 3) // 1 - e^u
+        mul_u64Array(scaled, 0, y, 3, unit, 1)
+        mul_u64Array(w, 0, scaled, 4, FIXED_P10[j], 4)
+        shr_u64Array(m, 3, w, 8, 188 + FIXED_P10_SHIFT[j] - 192)
+        neg_u64Array(m, 3) // 1 - e^u
         guess = if (a.sci < 0) a.sci else -1
     }
     return fixedRound(m, 6, 192, guess, a.neg, 55, rounding, ctxnull)
@@ -480,7 +480,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
 /** s = s / ln 2, half as large: 1 / ln 2 < 2, taken with 255 fraction bits (the C's divideByLn2). */
 private fun divideByLn2(s: LongArray) {
     val p = LongArray(8)
-    wordsMultiply(p, 0, s, 4, FIXED_INVLN2_HIGH, 4)
+    mul_u64Array(p, 0, s, 4, FIXED_INVLN2_HIGH, 4)
     for (i in 0 until 4) {
         s[i] = p[i + 4]
     }
@@ -489,7 +489,7 @@ private fun divideByLn2(s: LongArray) {
 /** s = s / ln 10 (the C's divideByLn10). */
 private fun divideByLn10(s: LongArray) {
     val p = LongArray(8)
-    wordsMultiply(p, 0, s, 4, FIXED_INVLN10_HIGH, 4)
+    mul_u64Array(p, 0, s, 4, FIXED_INVLN10_HIGH, 4)
     for (i in 0 until 4) {
         s[i] = p[i + 4]
     }
@@ -551,7 +551,7 @@ private fun logNear1(
 private fun roundLog(s: LongArray, base: Int, rounding: Int, ctxnull: Context?): Decimal128? {
     val neg = s[3] < 0L
     if (neg) {
-        wordsNegate(s, 4)
+        neg_u64Array(s, 4)
     }
     divideByLnBase(s, base)
     return fixedRound(s, 4, 192, firstDigit(s), neg, 58, rounding, ctxnull)
@@ -646,7 +646,7 @@ internal fun fixedPointLogOnePlus(x: Decimal128, base: Int, rounding: Int, ctxnu
         for (i in 0 until 4) {
             t[i] = pow10w(q, i)
         }
-        wordsMultiply(w, 0, longArrayOf(a.cLo, a.cHi), 2, t, 4)
+        mul_u64Array(w, 0, longArrayOf(a.cLo, a.cHi), 2, t, 4)
         var b = 1L
         for (i in 0 until 3) {
             val s = w[i] + b
@@ -663,7 +663,7 @@ internal fun fixedPointLogOnePlus(x: Decimal128, base: Int, rounding: Int, ctxnu
     val e = 64 * top + bitLen_u64(w[top]) - 1
     val v = LongArray(3)
     val wide = longArrayOf(0L, 0L, 0L, w[0], w[1], w[2])
-    wordsShiftRight(v, 3, wide, 6, e)
+    shr_u64Array(v, 3, wide, 6, e)
     val s = LongArray(4)
     addMultiple(s, FIXED_LN10, 2L, q)
     addMultiple(s, FIXED_LN2, 0L, e)

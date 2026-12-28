@@ -15,10 +15,10 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // FixedPointExpLog.h, copied there from decimal128-c-libbid 7180e91 (src/bid_fixed.h and
 // src/bid_explog.h); only expFixed differs from libbid: it returns the digits, the
 // exponent and whether the fraction is above a half, which the caller rounds, instead of a
-// BID value. unsignedDividePow10 and fixedUnitOverTen (the C's unsignedDividePow10 and
-// fixedUnitOverTen) are decimal128-c's.
+// BID value. divPow10_q128r64_128 and unitOverTen_fixed128 (the C's divPow10_q128r64_128 and
+// unitOverTen_fixed128) are decimal128-c's.
 //
-// In Kotlin: a three-word fraction (the C's FixedThreeWords) is a LongArray(3); the functions that
+// In Kotlin: a three-word fraction (the C's Fixed192) is a LongArray(3); the functions that
 // make one write it into an array the caller passes (which may be one of the operands:
 // each reads its operands before it writes), and never into a table. A 128-bit value
 // (the C's u128) is its two words, high and low; a function that returns one writes it
@@ -66,10 +66,10 @@ internal fun multiplyAddHigh(x: Long, y: Long, p: Long, q: Long): Long {
     return hi
 }
 
-// MARK: - Three-word fractions (the C's FixedThreeWords)
+// MARK: - Three-word fractions (the C's Fixed192)
 
-/** r = a + b; returns the carry out (the C's fixedAdd). */
-internal fun fixedAdd(r: LongArray, a: LongArray, b: LongArray): Long {
+/** r = a + b; returns the carry out (the C's add_fixed192). */
+internal fun add_fixed192(r: LongArray, a: LongArray, b: LongArray): Long {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -88,8 +88,8 @@ internal fun fixedAdd(r: LongArray, a: LongArray, b: LongArray): Long {
     return c
 }
 
-/** r = a - b, modulo 2^192 (the C's fixedSubtract). */
-internal fun fixedSubtract(r: LongArray, a: LongArray, b: LongArray) {
+/** r = a - b, modulo 2^192 (the C's sub_fixed192). */
+internal fun sub_fixed192(r: LongArray, a: LongArray, b: LongArray) {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -106,8 +106,8 @@ internal fun fixedSubtract(r: LongArray, a: LongArray, b: LongArray) {
     r[2] = r2
 }
 
-/** r = the high 192 bits of a * b (the C's fixedMultiply). */
-internal fun fixedMultiply(r: LongArray, a: LongArray, b: LongArray) {
+/** r = the high 192 bits of a * b (the C's mul_fixed192). */
+internal fun mul_fixed192(r: LongArray, a: LongArray, b: LongArray) {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -137,8 +137,8 @@ internal fun fixedMultiply(r: LongArray, a: LongArray, b: LongArray) {
     r[2] = w2
 }
 
-/** r = the high 192 bits of a * a (the C's fixedSquare). */
-internal fun fixedSquare(r: LongArray, a: LongArray) {
+/** r = the high 192 bits of a * a (the C's sqr_fixed192). */
+internal fun sqr_fixed192(r: LongArray, a: LongArray) {
     val a0 = a[0]
     val a1 = a[1]
     val a2 = a[2]
@@ -171,8 +171,8 @@ internal fun fixedSquare(r: LongArray, a: LongArray) {
     r[2] = s2Hi + (c4 ushr 63) + c
 }
 
-/** The high 128 bits of the 128-bit a * b, into out {low, high} (the C's multiplyHigh128). */
-private fun multiplyHigh128(out: LongArray, aLo: Long, aHi: Long, bLo: Long, bHi: Long) {
+/** The high 128 bits of the 128-bit a * b, into out {low, high} (the C's mul_fixed128). */
+private fun mul_fixed128(out: LongArray, aLo: Long, aHi: Long, bLo: Long, bHi: Long) {
     val xLo = aLo * bHi
     val xHi = umulHi_64_64x64(aLo, bHi)
     val yLo = aHi * bLo
@@ -202,8 +202,8 @@ private fun multiplyHigh128(out: LongArray, aLo: Long, aHi: Long, bLo: Long, bHi
 
 // MARK: - Word strings
 
-/** r[ro ..< ro + na + nb] = a * b (the C's wordsMultiply). */
-internal fun wordsMultiply(r: LongArray, ro: Int, a: LongArray, na: Int, b: LongArray, nb: Int) {
+/** r[ro ..< ro + na + nb] = a * b (the C's mul_u64Array). */
+internal fun mul_u64Array(r: LongArray, ro: Int, a: LongArray, na: Int, b: LongArray, nb: Int) {
     for (i in 0 until na + nb) {
         r[ro + i] = 0L
     }
@@ -222,10 +222,10 @@ internal fun wordsMultiply(r: LongArray, ro: Int, a: LongArray, na: Int, b: Long
 }
 
 /**
- * r[0 ..< 2n] = a * a, as wordsMultiply(r, 0, a, n, a, n) gives it: the products of two different
- * words once, doubled, then the squares of the words (the C's wordsSquare).
+ * r[0 ..< 2n] = a * a, as mul_u64Array(r, 0, a, n, a, n) gives it: the products of two different
+ * words once, doubled, then the squares of the words (the C's sqr_u64Array).
  */
-internal fun wordsSquare(r: LongArray, a: LongArray, n: Int) {
+internal fun sqr_u64Array(r: LongArray, a: LongArray, n: Int) {
     for (i in 0 until 2 * n) {
         r[i] = 0L
     }
@@ -263,8 +263,8 @@ internal fun wordsSquare(r: LongArray, a: LongArray, n: Int) {
     }
 }
 
-/** r[0 ..< n] = a[0 ..< na] >> s (the C's wordsShiftRight). */
-internal fun wordsShiftRight(r: LongArray, n: Int, a: LongArray, na: Int, s: Int) {
+/** r[0 ..< n] = a[0 ..< na] >> s (the C's shr_u64Array). */
+internal fun shr_u64Array(r: LongArray, n: Int, a: LongArray, na: Int, s: Int) {
     val ws = s shr 6
     val bs = s and 63
     for (i in 0 until n) {
@@ -274,8 +274,8 @@ internal fun wordsShiftRight(r: LongArray, n: Int, a: LongArray, na: Int, s: Int
     }
 }
 
-/** a[0 ..< n] = -a, modulo 2^(64 n) (the C's wordsNegate). */
-internal fun wordsNegate(a: LongArray, n: Int) {
+/** a[0 ..< n] = -a, modulo 2^(64 n) (the C's neg_u64Array). */
+internal fun neg_u64Array(a: LongArray, n: Int) {
     var b = 0L
     for (i in 0 until n) {
         val ai = a[i]
@@ -287,9 +287,9 @@ internal fun wordsNegate(a: LongArray, n: Int) {
 
 /**
  * c * 10^q for c < 10^34 and -80 <= q < 0, as p / 2^(the return value) (the C's
- * wordsDecimal); p has seven words.
+ * ofDecimal_u64Array); p has seven words.
  */
-internal fun wordsDecimal(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
+internal fun ofDecimal_u64Array(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
     val j = (15 - q) shr 4
     val m = fixedPowerOfTenLow(16 * j + q)
     val cw = LongArray(3)
@@ -297,15 +297,15 @@ internal fun wordsDecimal(p: LongArray, cLo: Long, cHi: Long, q: Int): Int {
     cw[0] = cLo * m
     cw[1] = cHi * m + h
     cw[2] = multiplyAddHigh(cHi, m, h, 0L)
-    wordsMultiply(p, 0, cw, 3, FIXED_P10[j], 4)
+    mul_u64Array(p, 0, cw, 3, FIXED_P10[j], 4)
     return FIXED_P10_SHIFT[j]
 }
 
 /**
  * |c * 10^q|, below 10^18 and at least 10^-35, into o as 256 fraction bits and an integer
- * word (the C's toFixed).
+ * word (the C's ofDecimal_fixed64_256).
  */
-internal fun toFixed(o: LongArray, cLo: Long, cHi: Long, q: Int) {
+internal fun ofDecimal_fixed64_256(o: LongArray, cLo: Long, cHi: Long, q: Int) {
     if (q >= 0) {
         o[0] = 0L
         o[1] = 0L
@@ -314,16 +314,16 @@ internal fun toFixed(o: LongArray, cLo: Long, cHi: Long, q: Int) {
         o[4] = cLo * fixedPowerOfTenLow(q)
     } else {
         val p = LongArray(7)
-        val sh = wordsDecimal(p, cLo, cHi, q)
-        wordsShiftRight(o, 5, p, 7, sh - 256)
+        val sh = ofDecimal_u64Array(p, cLo, cHi, q)
+        shr_u64Array(o, 5, p, 7, sh - 256)
     }
 }
 
 /**
  * floor((aHi:aLo) / 10^k), k from 0 to 19, into out {low, high}: reciprocal multiplies, no
- * divide (the C's unsignedDividePow10). The remainder is aLo - out[0] * 10^k.
+ * divide (the C's divPow10_q128r64_128). The remainder is aLo - out[0] * 10^k.
  */
-internal fun unsignedDividePow10(out: LongArray, aLo: Long, aHi: Long, k: Int) {
+internal fun divPow10_q128r64_128(out: LongArray, aLo: Long, aHi: Long, k: Int) {
     val hi = udiv128Pow10(0L, aHi, k)
     out[0] = udiv128Pow10(aHi - hi * fixedPowerOfTenLow(k), aLo, k)
     out[1] = hi
@@ -331,17 +331,17 @@ internal fun unsignedDividePow10(out: LongArray, aLo: Long, aHi: Long, k: Int) {
 
 /**
  * floor((2^128 - 1) / 10^m), m from 1 to 38, into out {low, high}: 10^-m in 128 fraction
- * bits, low by less than a bit (the C's fixedUnitOverTen).
+ * bits, low by less than a bit (the C's unitOverTen_fixed128).
  */
-internal fun fixedUnitOverTen(out: LongArray, m: Int) {
+internal fun unitOverTen_fixed128(out: LongArray, m: Int) {
     out[0] = -1L
     out[1] = -1L
     var k = m
     if (k > 19) {
-        unsignedDividePow10(out, out[0], out[1], 19)
+        divPow10_q128r64_128(out, out[0], out[1], 19)
         k -= 19
     }
-    unsignedDividePow10(out, out[0], out[1], k)
+    divPow10_q128r64_128(out, out[0], out[1], k)
 }
 
 // MARK: - exp
@@ -359,7 +359,7 @@ internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
     var whole = o[4]
     if (neg) { // x, rounded down
         whole = -whole - (if ((o[0] or o[1] or o[2] or o[3]) != 0L) 1L else 0L)
-        wordsNegate(o, 4)
+        neg_u64Array(o, 4)
     }
     // k, then r in [0, ln 10). The estimate of k is off by at most 1.
     val t = (whole.toDouble() + unsignedToDouble(o[3]) * TWO_TO_MINUS_64) * 0.43429448190325182765
@@ -371,7 +371,7 @@ internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
     val kl = LongArray(5)
     val r = LongArray(4)
     var b = 0L
-    wordsMultiply(kl, 0, longArrayOf(ak), 1, FIXED_LN10, 4)
+    mul_u64Array(kl, 0, longArrayOf(ak), 1, FIXED_LN10, 4)
     val ki = 2 * ak + kl[4]
     if (k >= 0) {
         for (i in 0 until 4) {
@@ -422,7 +422,7 @@ internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
     var hHi = FIXED_FACT[20][2]
     val product = LongArray(2)
     for (n in 19 downTo 9) {
-        multiplyHigh128(product, hLo, hHi, s2Lo, s2Hi)
+        mul_fixed128(product, hLo, hHi, s2Lo, s2Hi)
         val lo = FIXED_FACT[n][1] + product[0]
         hHi = FIXED_FACT[n][2] + product[1] + carryOf(lo, product[0])
         hLo = lo
@@ -430,24 +430,24 @@ internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
     val p = longArrayOf(0L, hLo, hHi)
     val tmp = LongArray(3)
     for (n in 8 downTo 2) {
-        fixedMultiply(tmp, p, s)
-        fixedAdd(p, FIXED_FACT[n], tmp)
+        mul_fixed192(tmp, p, s)
+        add_fixed192(p, FIXED_FACT[n], tmp)
     }
     val e = LongArray(3)
-    fixedSquare(e, s)
-    fixedMultiply(e, e, p)
-    fixedAdd(e, s, e)
+    sqr_fixed192(e, s)
+    mul_fixed192(e, e, p)
+    add_fixed192(e, s, e)
     // Last bits of error, all told: e below 2.7, m below 4.5 (2^-192); a below 1.9, and y
     // below 6 (2^-188). Times 10^33, that is below 2^-75 of a unit in the last place.
     val m = LongArray(3)
-    fixedMultiply(tmp, EXP_T3[i3], e)
-    fixedAdd(m, EXP_T3[i3], e)
-    fixedAdd(m, m, tmp)
+    mul_fixed192(tmp, EXP_T3[i3], e)
+    add_fixed192(m, EXP_T3[i3], e)
+    add_fixed192(m, m, tmp)
     val a = LongArray(3)
-    fixedMultiply(tmp, EXP_T1[i1], EXP_T2[i2])
-    fixedAdd(a, EXP_T1[i1], tmp)
-    fixedMultiply(tmp, a, m)
-    fixedAdd(y, a, tmp)
+    mul_fixed192(tmp, EXP_T1[i1], EXP_T2[i2])
+    add_fixed192(a, EXP_T1[i1], tmp)
+    mul_fixed192(tmp, a, m)
+    add_fixed192(y, a, tmp)
     return k
 }
 
@@ -474,7 +474,7 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window
     }
     val k = kk.toInt()
     val w = LongArray(5)
-    wordsMultiply(w, 0, y, 3, longArrayOf(fixedPowerOfTenLow(33), fixedPowerOfTenHigh(33)), 2)
+    mul_u64Array(w, 0, y, 3, longArrayOf(fixedPowerOfTenLow(33), fixedPowerOfTenHigh(33)), 2)
     var zHi = (w[3] ushr 60) or (w[4] shl 4)
     var zLo = (w[2] ushr 60) or (w[3] shl 4)
     var frHi = (w[2] shl 4) or (w[1] ushr 60)
@@ -490,7 +490,7 @@ internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window
             zHi -= if (zLo == 0L) 1L else 0L
             zLo -= 1L
         } else if (k - 33 <= 38) {
-            fixedUnitOverTen(one, k - 33)
+            unitOverTen_fixed128(one, k - 33)
         }
         if (isBelow128(frLo, frHi, one[0], one[1])) {
             zHi -= if (zLo == 0L) 1L else 0L
@@ -551,7 +551,7 @@ internal fun addMultiple(s: LongArray, f: LongArray, whole: Long, k: Int) {
     val a = if (k < 0) -k.toLong() else k.toLong()
     val p = LongArray(5)
     var b = 0L
-    wordsMultiply(p, 0, longArrayOf(a), 1, f, 4)
+    mul_u64Array(p, 0, longArrayOf(a), 1, f, 4)
     p[4] += whole * a
     if (k >= 0) {
         for (i in 0 until 4) {
@@ -574,7 +574,7 @@ internal fun addMultiple(s: LongArray, f: LongArray, whole: Long, k: Int) {
  */
 private fun shrink(v: LongArray, a: Long, bits: Int) {
     val w = LongArray(4)
-    wordsMultiply(w, 0, longArrayOf(a), 1, v, 3)
+    mul_u64Array(w, 0, longArrayOf(a), 1, v, 3)
     w[3] += a
     for (i in 0 until 3) {
         v[i] = (w[i] ushr bits) or (w[i + 1] shl (64 - bits))
@@ -600,7 +600,7 @@ internal fun lnCore(v: LongArray, s: LongArray) {
     var hHi = FIXED_INV[25][2]
     val product = LongArray(2)
     for (n in 24 downTo 9) {
-        multiplyHigh128(product, hLo, hHi, z2Lo, z2Hi)
+        mul_fixed128(product, hLo, hHi, z2Lo, z2Hi)
         val lo = FIXED_INV[n][1] - product[0]
         hHi = FIXED_INV[n][2] - product[1] - (if (unsignedLT(FIXED_INV[n][1], product[0])) 1L else 0L)
         hLo = lo
@@ -608,13 +608,13 @@ internal fun lnCore(v: LongArray, s: LongArray) {
     val p = longArrayOf(0L, hLo, hHi)
     val tmp = LongArray(3)
     for (n in 8 downTo 2) {
-        fixedMultiply(tmp, p, z)
-        fixedSubtract(p, FIXED_INV[n], tmp)
+        mul_fixed192(tmp, p, z)
+        sub_fixed192(p, FIXED_INV[n], tmp)
     }
     val l = LongArray(3)
-    fixedSquare(l, z)
-    fixedMultiply(l, l, p)
-    fixedSubtract(l, z, l)
+    sqr_fixed192(l, z)
+    mul_fixed192(l, l, p)
+    sub_fixed192(l, z, l)
     addFraction(s, l)
 }
 
@@ -624,7 +624,7 @@ internal fun lnCore(v: LongArray, s: LongArray) {
  */
 internal fun lnNear1(dLo: Long, dHi: Long, q: Int, neg: Boolean, m: LongArray): Int {
     val p = LongArray(7)
-    val sh = wordsDecimal(p, dLo, dHi, q)
+    val sh = ofDecimal_u64Array(p, dLo, dHi, q)
     var top = 6
     while (p[top] == 0L) {
         top--
@@ -632,27 +632,27 @@ internal fun lnNear1(dLo: Long, dHi: Long, q: Int, neg: Boolean, m: LongArray): 
     val cut = 64 * top + (64 - p[top].countLeadingZeroBits()) - 192
     val z = LongArray(3) // |x - 1| = z / 2^(192 + g), and the same as a fraction
     val f = LongArray(3)
-    wordsShiftRight(z, 3, p, 7, cut)
+    shr_u64Array(z, 3, p, 7, cut)
     val g = sh - cut - 192
-    wordsShiftRight(f, 3, z, 3, g)
+    shr_u64Array(f, 3, z, 3, g)
     val h = longArrayOf(FIXED_INV[13][0], FIXED_INV[13][1], FIXED_INV[13][2])
     val t = LongArray(3)
     for (n in 12 downTo 2) {
-        fixedMultiply(t, h, f)
+        mul_fixed192(t, h, f)
         if (neg) {
-            fixedAdd(h, FIXED_INV[n], t)
+            add_fixed192(h, FIXED_INV[n], t)
         } else {
-            fixedSubtract(h, FIXED_INV[n], t)
+            sub_fixed192(h, FIXED_INV[n], t)
         }
     }
-    fixedMultiply(t, f, h)
-    fixedMultiply(t, z, t)
+    mul_fixed192(t, f, h)
+    mul_fixed192(t, z, t)
     var carry = 0L
     val y = LongArray(3)
     if (neg) {
-        carry = fixedAdd(y, z, t)
+        carry = add_fixed192(y, z, t)
     } else {
-        fixedSubtract(y, z, t)
+        sub_fixed192(y, z, t)
     }
     m[0] = y[0]
     m[1] = y[1]

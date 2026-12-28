@@ -25,7 +25,7 @@ import kotlin.math.sqrt
 // below 2^-11 the series alone; asin and acos through the root of 1 - a^2 by a Newton reciprocal
 // root.
 //
-// A three-word fraction (the C's FixedThreeWords) is a LongArray(3), as in FixedPointExpLog; the helpers here
+// A three-word fraction (the C's Fixed192) is a LongArray(3), as in FixedPointExpLog; the helpers here
 // return a new one. The 4-word binary floating point is Base2FloatArithmetic's BASE2_FLOAT_256.
 
 private val W4: Base2FloatArithmetic = BASE2_FLOAT_256
@@ -54,26 +54,26 @@ private fun f3Zero(): LongArray {
 
 private fun mul(a: LongArray, b: LongArray): LongArray {
     val r = LongArray(3)
-    fixedMultiply(r, a, b)
+    mul_fixed192(r, a, b)
     return r
 }
 
-/** a squared: the specialized square, fixedSquare (the C's fixedSquare). */
+/** a squared: the specialized square, sqr_fixed192 (the C's sqr_fixed192). */
 private fun sqr(a: LongArray): LongArray {
     val r = LongArray(3)
-    fixedSquare(r, a)
+    sqr_fixed192(r, a)
     return r
 }
 
 private fun add(a: LongArray, b: LongArray): LongArray {
     val r = LongArray(3)
-    fixedAdd(r, a, b)
+    add_fixed192(r, a, b)
     return r
 }
 
 private fun sub(a: LongArray, b: LongArray): LongArray {
     val r = LongArray(3)
-    fixedSubtract(r, a, b)
+    sub_fixed192(r, a, b)
     return r
 }
 
@@ -113,16 +113,16 @@ private fun cosSeries(t2: Base2Float): Base2Float {
 }
 
 /** The 192-bit fraction a shifted left by 2, its top 2 bits being 0. */
-private fun fixedShiftLeft2(a: LongArray): LongArray {
+private fun shl2_fixed192(a: LongArray): LongArray {
     return f3(a[0] shl 2, (a[1] shl 2) or (a[0] ushr 62), (a[2] shl 2) or (a[1] ushr 62))
 }
 
-private fun fixedShiftLeft1(a: LongArray): LongArray {
+private fun shl1_fixed192(a: LongArray): LongArray {
     return f3(a[0] shl 1, (a[1] shl 1) or (a[0] ushr 63), (a[2] shl 1) or (a[1] ushr 63))
 }
 
 /** a shifted left by z, 0 <= z < 64, its top z bits being 0. */
-private fun fixedShiftLeft(a: LongArray, z: Int): LongArray {
+private fun shl_fixed192(a: LongArray, z: Int): LongArray {
     if (z == 0) {
         return a
     }
@@ -130,9 +130,9 @@ private fun fixedShiftLeft(a: LongArray, z: Int): LongArray {
 }
 
 /** a shifted right by s, s at least 0. */
-private fun fixedShiftRight(a: LongArray, s: Int): LongArray {
+private fun shr_fixed192(a: LongArray, s: Int): LongArray {
     val r = LongArray(3)
-    wordsShiftRight(r, 3, a, 3, s)
+    shr_u64Array(r, 3, a, 3, s)
     return r
 }
 
@@ -148,9 +148,9 @@ private fun halfReciprocal(d: LongArray): LongArray {
     for (i in 0 until 2) { // r += 2 r (1/2 - d r)
         val p = mul(d, r)
         r = if (isTopBitSet(p)) {
-            sub(r, fixedShiftLeft1(mul(r, sub(p, half))))
+            sub(r, shl1_fixed192(mul(r, sub(p, half))))
         } else {
-            add(r, fixedShiftLeft1(mul(r, sub(half, p))))
+            add(r, shl1_fixed192(mul(r, sub(half, p))))
         }
     }
     return r
@@ -178,7 +178,7 @@ private fun sinVersSeries(s2: LongArray): Array<LongArray> {
  * vers(A + s), with sin A and vers A from the table. Returns {sin, vers}.
  *   sin(A + s) = sin A - sin A vers s + sin s - vers A sin s
  *   vers(A + s) = vers A + vers s - vers A vers s + sin A sin s
- * Every term is in [0, 1), and the sums are too; FixedThreeWords arithmetic wraps, so the order is free.
+ * Every term is in [0, 1), and the sums are too; Fixed192 arithmetic wraps, so the order is free.
  */
 private fun rotate(sa: LongArray, va: LongArray, sn: LongArray, vs: LongArray): Array<LongArray> {
     val s = add(sub(sa, mul(sa, vs)), sub(sn, mul(va, sn)))
@@ -223,7 +223,7 @@ internal fun fixedPointTrigPi(
         return roundValue(v, 2 - k, 130, neg, rounding, ctxnull)
     }
     val o = LongArray(7)
-    val sh = wordsDecimal(o, nLo, nHi, -k) + a // g = o / 2^sh, o at least 2^255
+    val sh = ofDecimal_u64Array(o, nLo, nHi, -k) + a // g = o / 2^sh, o at least 2^255
     return trigPiOfWords(fn, neg, o, 7, sh, 250, rounding, ctxnull)
 }
 
@@ -249,11 +249,11 @@ private fun trigPiOfWords(
     }
     if (zg >= 13) { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
         val gw = LongArray(3)
-        wordsShiftRight(gw, 3, o, no, bits - 192) // G's 192 bits, low by below 1
+        shr_u64Array(gw, 3, o, no, bits - 192) // G's 192 bits, low by below 1
         val t = mul(TRIG_PI_OVER_4, gw)
         val tt = sqr(t) // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
         val t2 = LongArray(3)
-        wordsShiftRight(t2, 3, tt, 3, 2 * zg - 4)
+        shr_u64Array(t2, 3, tt, 3, 2 * zg - 4)
         val pq = sinVersSeries(t2)
         sn = sub(t, mul(t, mul(t2, pq[0])))
         vs = mul(t2, pq[1])
@@ -261,10 +261,10 @@ private fun trigPiOfWords(
     } else {
         // g = j/1024 + h, h below 2^-10, and s = pi h below 2^-8.3
         val f = LongArray(4)
-        wordsShiftRight(f, 4, o, no, sh - 256) // g's 256 fraction bits
+        shr_u64Array(f, 4, o, no, sh - 256) // g's 256 fraction bits
         val j = (f[3] ushr 54).toInt()
         val h = f3(f[1], f[2], f[3] and ((1L shl 54) - 1))
-        val s = mul(TRIG_PI_OVER_4, fixedShiftLeft2(h))
+        val s = mul(TRIG_PI_OVER_4, shl2_fixed192(h))
         val s2 = sqr(s)
         val pq = sinVersSeries(s2)
         sn = sub(s, mul(s, mul(s2, pq[0])))
@@ -298,7 +298,7 @@ private fun trigPiOfWords(
         else -> { // cos / sin, sin normalized to [1/2, 1) by z
             val z = 64 - bitLen_u64(sn[2])
             roundWords(
-                mul(c, halfReciprocal(fixedShiftLeft(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull,
+                mul(c, halfReciprocal(shl_fixed192(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull,
             )
         }
     }
@@ -312,7 +312,7 @@ internal fun fixedFractionOfTen(out: LongArray, cLo: Long, cHi: Long, k: Int): B
     val kt = if (k < 19) k else 19
     val t = fixedPowerOfTenLow(kt)
     val q = LongArray(2)
-    unsignedDividePow10(q, cLo, cHi, kt)
+    divPow10_q128r64_128(q, cLo, cHi, kt)
     val r = cLo - q[0] * t // below t, so its low word is all of it
     if (k <= 19) {
         out[0] = r
@@ -331,14 +331,14 @@ internal fun fixedFractionOfTen(out: LongArray, cLo: Long, cHi: Long, k: Int): B
 
 // Ten-word numbers, least significant word first.
 
-private fun tenWordsShiftLeft1(r: LongArray, a: LongArray) {
+private fun shl1_640(r: LongArray, a: LongArray) {
     for (i in 9 downTo 1) {
         r[i] = (a[i] shl 1) or (a[i - 1] ushr 63)
     }
     r[0] = a[0] shl 1
 }
 
-private fun tenWordsLess(a: LongArray, b: LongArray): Boolean {
+private fun lt_640(a: LongArray, b: LongArray): Boolean {
     for (i in 9 downTo 0) {
         if (a[i] != b[i]) {
             return unsignedLT(a[i], b[i])
@@ -347,7 +347,7 @@ private fun tenWordsLess(a: LongArray, b: LongArray): Boolean {
     return false
 }
 
-private fun tenWordsSubtract(r: LongArray, a: LongArray, b: LongArray) {
+private fun sub_640(r: LongArray, a: LongArray, b: LongArray) {
     var borrow = 0L
     for (i in 0 until 10) {
         val ai = a[i]
@@ -361,7 +361,7 @@ private fun tenWordsSubtract(r: LongArray, a: LongArray, b: LongArray) {
 
 /**
  * fn of pi g for g = G / (2^(512 + a) 10^k), G of ten words, whose error is below 2^(128 + a) of
- * its last places: G scaled by 10^-k as wordsDecimal does (FixedPointExpLog), its relative error
+ * its last places: G scaled by 10^-k as ofDecimal_u64Array does (FixedPointExpLog), its relative error
  * then 2^-250 more.
  */
 private fun trigPiOfFraction(
@@ -383,7 +383,7 @@ private fun trigPiOfFraction(
         rel = 250
     }
     val a4 = LongArray(4)
-    wordsShiftRight(a4, 4, g, 10, bits - 256) // the top 256 bits, low by below 2^-255 of them
+    shr_u64Array(a4, 4, g, 10, bits - 256) // the top 256 bits, low by below 2^-255 of them
     if (k == 0) {
         return trigPiOfWords(fn, neg, a4, 4, 768 + a - bits, rel, rounding, ctxnull)
     }
@@ -391,8 +391,8 @@ private fun trigPiOfFraction(
     val m = fixedPowerOfTenLow(16 * j - k)
     val t5 = LongArray(5)
     val o = LongArray(9)
-    wordsMultiply(t5, 0, a4, 4, longArrayOf(m), 1)
-    wordsMultiply(o, 0, t5, 5, FIXED_P10[j], 4)
+    mul_u64Array(t5, 0, a4, 4, longArrayOf(m), 1)
+    mul_u64Array(o, 0, t5, 5, FIXED_P10[j], 4)
     return trigPiOfWords(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rounding, ctxnull)
 }
 
@@ -420,7 +420,7 @@ internal fun fixedPointTrig(
     }
     val k = if (q < 0) -q else 0
     val y = LongArray(10)
-    wordsMultiply(y, 0, TRIG_INV_PI, 8, longArrayOf(xLo, xHi), 2)
+    mul_u64Array(y, 0, TRIG_INV_PI, 8, longArrayOf(xLo, xHi), 2)
     if (k > 34) { // |x| below 1/10: g = |x| / pi
         val kn = if (fn == TRIG_FUNCTION_SIN) TRIG_PI_FUNCTION_SIN else if (fn == TRIG_FUNCTION_COS) TRIG_PI_FUNCTION_COS else TRIG_PI_FUNCTION_TAN
         return trigPiOfFraction(kn, if (fn == TRIG_FUNCTION_COS) false else xneg, y, 0, k, rounding, ctxnull)
@@ -441,16 +441,16 @@ internal fun fixedPointTrig(
     val g = LongArray(10)
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
     var neg = if (fn == TRIG_FUNCTION_SIN) (xneg != odd) else if (fn == TRIG_FUNCTION_COS) odd else xneg
-    tenWordsShiftLeft1(n2, n)
-    if (tenWordsLess(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
-        tenWordsSubtract(n, d, n)
-        tenWordsShiftLeft1(n2, n)
+    shl1_640(n2, n)
+    if (lt_640(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
+        sub_640(n, d, n)
+        shl1_640(n2, n)
         if (fn != TRIG_FUNCTION_SIN) {
             neg = !neg
         }
     }
-    tenWordsShiftLeft1(n4, n2)
-    val near = !tenWordsLess(d, n4) // f at most 1/4
+    shl1_640(n4, n2)
+    val near = !lt_640(d, n4) // f at most 1/4
     val kn = when (fn) {
         TRIG_FUNCTION_SIN -> if (near) TRIG_PI_FUNCTION_SIN else TRIG_PI_FUNCTION_COS
         TRIG_FUNCTION_COS -> if (near) TRIG_PI_FUNCTION_COS else TRIG_PI_FUNCTION_SIN
@@ -459,7 +459,7 @@ internal fun fixedPointTrig(
     if (near) {
         return trigPiOfFraction(kn, neg, n, 0, k, rounding, ctxnull)
     }
-    tenWordsSubtract(g, d, n2) // 1/2 - f, times 2
+    sub_640(g, d, n2) // 1/2 - f, times 2
     return trigPiOfFraction(kn, neg, g, 1, k, rounding, ctxnull)
 }
 
@@ -507,13 +507,13 @@ private fun atanSeries(r: LongArray, r2: LongArray, terms: Int): LongArray {
 private fun decimalToBinary(cLo: Long, cHi: Long, q: Int, m: LongArray): Int {
     if (q < 0) { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
         val p = LongArray(7)
-        val sh = wordsDecimal(p, cLo, cHi, q)
+        val sh = ofDecimal_u64Array(p, cLo, cHi, q)
         var top = 6
         while (p[top] == 0L) {
             top--
         }
         val bits = 64 * top + bitLen_u64(p[top])
-        wordsShiftRight(m, 3, p, 7, bits - 192)
+        shr_u64Array(m, 3, p, 7, bits - 192)
         return bits - sh
     }
     if ((q == 0) && (cHi == 0L) && (cLo == 1L)) { // 1, as atan's x
@@ -524,17 +524,17 @@ private fun decimalToBinary(cLo: Long, cHi: Long, q: Int, m: LongArray): Int {
     }
     val w = LongArray(9) // the value is w / 2^192: three zero words, then c 10^q
     val q1 = if (q < 38) q else 38
-    wordsMultiply(w, 3, longArrayOf(cLo, cHi), 2, longArrayOf(fixedPowerOfTenLow(q1), fixedPowerOfTenHigh(q1)), 2)
+    mul_u64Array(w, 3, longArrayOf(cLo, cHi), 2, longArrayOf(fixedPowerOfTenLow(q1), fixedPowerOfTenHigh(q1)), 2)
     if (q > 38) {
         val u = longArrayOf(w[3], w[4], w[5], w[6])
-        wordsMultiply(w, 3, u, 4, longArrayOf(fixedPowerOfTenLow(q - 38), fixedPowerOfTenHigh(q - 38)), 2)
+        mul_u64Array(w, 3, u, 4, longArrayOf(fixedPowerOfTenLow(q - 38), fixedPowerOfTenHigh(q - 38)), 2)
     }
     var top = 8
     while (w[top] == 0L) {
         top--
     }
     val bits = 64 * top + bitLen_u64(w[top])
-    wordsShiftRight(m, 3, w, 9, bits - 192)
+    shr_u64Array(m, 3, w, 9, bits - 192)
     return bits - 192
 }
 
@@ -559,10 +559,10 @@ private fun atanOfTable(y: LongArray, x: LongArray): LongArray {
     var den = add(x, mul(c, y)) // in [1/4, 1)
     var s = 1
     if (!isTopBitSet(den)) {
-        den = fixedShiftLeft1(den)
+        den = shl1_fixed192(den)
         s = 2
     }
-    val r = fixedShiftLeft(mul(num, halfReciprocal(den)), s)
+    val r = shl_fixed192(mul(num, halfReciprocal(den)), s)
     val a = atanSeries(r, sqr(r), ATAN_TABLE_TERMS)
     return if (below) sub(TRIG_ATAN_MID[j], a) else add(TRIG_ATAN_MID[j], a)
 }
@@ -599,11 +599,11 @@ private fun angleRound(
     if (d <= -12) { // below 2^-11: the series alone, on y/x normalized
         var t = mul(ym, halfReciprocal(xm)) // ym / (2 xm) in (1/4, 1)
         val s = if (isTopBitSet(t)) 0 else 1
-        t = fixedShiftLeft(t, s)
+        t = shl_fixed192(t, s)
         zt = s - d - 1 // y/x = t 2^-zt, zt at least 11
-        phi = atanSeries(t, fixedShiftRight(sqr(t), 2 * zt), ATAN_SMALL_TERMS)
+        phi = atanSeries(t, shr_fixed192(sqr(t), 2 * zt), ATAN_SMALL_TERMS)
     } else {
-        phi = atanOfTable(fixedShiftRight(ym, 1 - d), fixedShiftRight(xm, 1))
+        phi = atanOfTable(shr_fixed192(ym, 1 - d), shr_fixed192(xm, 1))
         zt = 0
     }
     var v: LongArray
@@ -613,8 +613,8 @@ private fun angleRound(
         sh = 192 + zt
     } else { // 190 fraction bits: TRIG_PI_OVER_4 is pi in them
         val pi190 = TRIG_PI_OVER_4
-        val p = fixedShiftRight(phi, zt + 2)
-        v = if (swap) sub(fixedShiftRight(pi190, 1), p) else p
+        val p = shr_fixed192(phi, zt + 2)
+        v = if (swap) sub(shr_fixed192(pi190, 1), p) else p
         if (left) {
             v = sub(pi190, v)
         }
@@ -658,9 +658,9 @@ private fun halfRootReciprocal(v: LongArray): LongArray {
     for (i in 0 until 2) {
         val e = sub(mul(v, sqr(s)), quarter) // v s^2 - 1/4, small
         s = if (isTopBitSet(e)) {
-            add(s, fixedShiftLeft1(mul(s, sub(f3Zero(), e))))
+            add(s, shl1_fixed192(mul(s, sub(f3Zero(), e))))
         } else {
-            sub(s, fixedShiftLeft1(mul(s, e)))
+            sub(s, shl1_fixed192(mul(s, e)))
         }
     }
     return s
@@ -689,24 +689,24 @@ internal fun fixedPointArcSinCos(
         vm = mul(um, wm)
         ev = eu + ew
         if (!isTopBitSet(vm)) {
-            vm = fixedShiftLeft1(vm)
+            vm = shl1_fixed192(vm)
             ev--
         }
     } else { // a below 1/10, a^2 below 1/100; for an a below about 2^-96, a^2 is 0 in 192 bits,
         // and 1 - 2^-192 stands for 1
-        val a2 = fixedShiftRight(sqr(am), -2 * ea)
+        val a2 = shr_fixed192(sqr(am), -2 * ea)
         vm = if ((a2[0] or a2[1] or a2[2]) == 0L) f3(-1L, -1L, -1L) else sub(f3Zero(), a2)
         ev = 0
     }
     // its root, rm 2^(er - 192): v in [1/4, 1) times 2^(an even power)
     if ((ev and 1) != 0) {
-        vm = fixedShiftRight(vm, 1)
+        vm = shr_fixed192(vm, 1)
         ev++
     }
-    var rm = fixedShiftLeft1(mul(vm, halfRootReciprocal(vm))) // 2 v / (2 sqrt v), in [1/2, 1)
+    var rm = shl1_fixed192(mul(vm, halfRootReciprocal(vm))) // 2 v / (2 sqrt v), in [1/2, 1)
     var er = ev / 2
     if (!isTopBitSet(rm)) { // only for a v of 1/4 less its last bits
-        rm = fixedShiftLeft1(rm)
+        rm = shl1_fixed192(rm)
         er--
     }
     // asin a = atan2(a, root), acos a = atan2(root, a)

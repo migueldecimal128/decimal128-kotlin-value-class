@@ -68,20 +68,20 @@ internal class Base2FloatArithmetic(val bn: Int) {
 
     fun mul(a: Base2Float, b: Base2Float): Base2Float {
         val p = LongArray(2 * bn)
-        wordsMultiply(p, 0, a.w, bn, b.w, bn)
+        mul_u64Array(p, 0, a.w, bn, b.w, bn)
         return norm(p, 2 * bn, a.e + b.e, a.neg != b.neg)
     }
 
     /** a^2, the same as mul(a, a): the exact square, normalized (the C's sqr). */
     fun sqr(a: Base2Float): Base2Float {
         val p = LongArray(2 * bn)
-        wordsSquare(p, a.w, bn)
+        sqr_u64Array(p, a.w, bn)
         return norm(p, 2 * bn, 2 * a.e, false)
     }
 
     fun mulw(a: Base2Float, m: Long): Base2Float {
         val p = LongArray(bn + 1)
-        wordsMultiply(p, 0, longArrayOf(m), 1, a.w, bn)
+        mul_u64Array(p, 0, longArrayOf(m), 1, a.w, bn)
         return norm(p, bn + 1, a.e + 64, a.neg)
     }
 
@@ -143,7 +143,7 @@ internal class Base2FloatArithmetic(val bn: Int) {
             x[i + 1] = a.w[i]
             y[i + 1] = b.w[i]
         }
-        wordsShiftRight(z, bn + 2, y, bn + 2, a.e - b.e)
+        shr_u64Array(z, bn + 2, y, bn + 2, a.e - b.e)
         var c = 0L
         if (a.neg == b.neg) {
             for (i in 0 until bn + 2) {
@@ -161,7 +161,7 @@ internal class Base2FloatArithmetic(val bn: Int) {
             x[i] = d2
         }
         if (c != 0L) {
-            wordsNegate(x, bn + 2)
+            neg_u64Array(x, bn + 2)
         }
         return norm(x, bn + 2, a.e + 64, a.neg != (c != 0L))
     }

@@ -38,7 +38,7 @@ import kotlin.math.sqrt
 // correctly rounded in every rounding direction. An exact result takes the preferred exponent
 // min(Q(x), Q(y)) (IEEE 754-2019 9.2.2), or as near to it as 34 digits allow.
 //
-// In Kotlin: a three-word fraction (the C's FixedThreeWords) is a LongArray(3), and a 128-bit value (the
+// In Kotlin: a three-word fraction (the C's Fixed192) is a LongArray(3), and a 128-bit value (the
 // C's u128) its two words. shl, ushr, and, or and xor bind more loosely than arithmetic, so
 // every expression that mixes them is parenthesized.
 
@@ -111,7 +111,7 @@ private fun timesPow10(r: LongArray, cLo: Long, cHi: Long, k: Int) {
     val t = longArrayOf(pow10w(k, 0), pow10w(k, 1), pow10w(k, 2), pow10w(k, 3))
     val cw = longArrayOf(cLo, cHi)
     val p = LongArray(6)
-    wordsMultiply(p, 0, t, 4, cw, 2)
+    mul_u64Array(p, 0, t, 4, cw, 2)
     for (i in 0 until 4) {
         r[i] = p[i]
     }
@@ -154,29 +154,29 @@ private fun rootExact(r: LongArray, n: LongArray): Boolean {
     val u = LongArray(3)
     val t = LongArray(3)
     for (i in 0 until 2) {
-        fixedSquare(u, q)
-        fixedMultiply(u, u, a) // near 1/4
+        sqr_fixed192(u, q)
+        mul_fixed192(u, u, a) // near 1/4
         val low = unsignedLT(u[2], quarter[2])
         if (low) {
-            fixedSubtract(t, quarter, u)
+            sub_fixed192(t, quarter, u)
         } else {
-            fixedSubtract(t, u, quarter)
+            sub_fixed192(t, u, quarter)
         }
-        fixedMultiply(t, t, q)
-        fixedAdd(t, t, t)
+        mul_fixed192(t, t, q)
+        add_fixed192(t, t, t)
         if (low) {
-            fixedAdd(q, q, t)
+            add_fixed192(q, q, t)
         } else {
-            fixedSubtract(q, q, t)
+            sub_fixed192(q, q, t)
         }
     }
     val s = LongArray(3)
-    fixedMultiply(s, a, q) // sqrt(a) / 2, low by a few last bits
-    wordsShiftRight(r, 3, s, 3, sh / 2 - 1)
+    mul_fixed192(s, a, q) // sqrt(a) / 2, low by a few last bits
+    shr_u64Array(r, 3, s, 3, sh / 2 - 1)
     val p = LongArray(6)
     val e = LongArray(6)
     while (true) { // r is right, or off by one
-        wordsSquare(p, r, 3)
+        sqr_u64Array(p, r, 3)
         var b = 0L
         var any = 0L
         for (i in 0 until 6) {
@@ -269,8 +269,8 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
     val r = LongArray(3)
     timesPow10(u, aLo, aHi, qa - e)
     timesPow10(v, bLo, bHi, qb - e)
-    wordsSquare(p, u, 3)
-    wordsSquare(s, v, 3)
+    sqr_u64Array(p, u, 3)
+    sqr_u64Array(s, v, 3)
     var c = 0L
     for (i in 0 until 6) {
         val sum = p[i] + s[i] + c
@@ -285,7 +285,7 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
         var zHi = r[1]
         val q10 = LongArray(2)
         while (e < low) {
-            unsignedDividePow10(q10, zLo, zHi, 1)
+            divPow10_q128r64_128(q10, zLo, zHi, 1)
             if (zLo - q10[0] * 10L != 0L) {
                 break
             }

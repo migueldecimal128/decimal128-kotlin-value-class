@@ -99,7 +99,7 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
     // stripped. An inexact division leaves at the test of g.
     if (xhi == 0L) {
         val tb = b.countTrailingZeroBits()
-        // fives_64, written in: the count fb and g, b without its twos and fives.
+        // factorsOf5_64, written in: the count fb and g, b without its twos and fives.
         var g = b ushr tb
         var fb = 0
         while (true) {
@@ -111,7 +111,7 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
             fb = fb + 1
         }
         if ((a.toULong() % g.toULong()) == 0UL) {
-            val fa = fivesUpTo_128(a, 0L, fb)
+            val fa = factorsOf5UpTo_128(a, 0L, fb)
             val j = maxOf(maxOf(tb - a.countTrailingZeroBits(), fb - fa), 0)
             if (j <= 19) {
                 val p10 = pow10_128_dw0(j)
@@ -229,12 +229,12 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
         // for which b divides x * 10^j (see the one-word test above): one exact division
         // by 10^(k - j).
         val tb = b.countTrailingZeroBits()
-        val fb = fives_64(b ushr tb)
+        val fb = factorsOf5_64(b ushr tb)
         var tx = a.countTrailingZeroBits()
         if (a == 0L) {
             tx = 64 + xhi.countTrailingZeroBits()
         }
-        val j = maxOf(maxOf(tb - tx, fb - fivesUpTo_128(a, xhi, fb)), 0)
+        val j = maxOf(maxOf(tb - tx, fb - factorsOf5UpTo_128(a, xhi, fb)), 0)
         // divExactPow10_128, written in: the factor 2^(k-j) a shift, the factor 5^(k-j) a
         // multiply by its inverse modulo 2^128.
         val sd = k - j
@@ -374,8 +374,8 @@ internal fun divideSlow_tte(x: Decimal128, y: Decimal128): Decimal128 {
             yol = yhi ushr (ty - 64)
             yoh = 0L
         }
-        val fy = fivesUpTo_128(yol, yoh, 64)
-        val j = maxOf(maxOf(ty - tx, fy - fivesUpTo_128(a, xhi, fy)), 0)
+        val fy = factorsOf5UpTo_128(yol, yoh, 64)
+        val j = maxOf(maxOf(ty - tx, fy - factorsOf5UpTo_128(a, xhi, fy)), 0)
         // divExactPow10_128, written in.
         val sd = k - j
         val lo = shr64(q0, sd) or shl64(q1, 64 - sd)
@@ -401,11 +401,11 @@ internal fun digitLen_word(c: Long): Int {
     return t + 1 - borrow(c, pow10_128_dw0(t)).toInt()
 }
 
-// fives_64 returns how many times 5 divides n (n != 0). n is a multiple of 5 exactly when n
+// factorsOf5_64 returns how many times 5 divides n (n != 0). n is a multiple of 5 exactly when n
 // times the inverse of 5 modulo 2^64 is at most floor((2^64 - 1) / 5), and that product is
 // then n / 5. (Kotlin returns one value: d128_divide_tte writes the loop in where it also
 // needs n without its fives.)
-internal fun fives_64(nIn: Long): Int {
+internal fun factorsOf5_64(nIn: Long): Int {
     var n = nIn
     var c = 0
     while (true) {
@@ -418,9 +418,9 @@ internal fun fives_64(nIn: Long): Int {
     }
 }
 
-// fivesUpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to limit:
-// the 128-bit form of fives_64's test.
-internal fun fivesUpTo_128(loIn: Long, hiIn: Long, limit: Int): Int {
+// factorsOf5UpTo_128 returns how many times 5 divides (hi:lo), which is not zero, up to limit:
+// the 128-bit form of factorsOf5_64's test.
+internal fun factorsOf5UpTo_128(loIn: Long, hiIn: Long, limit: Int): Int {
     var lo = loIn
     var hi = hiIn
     var c = 0

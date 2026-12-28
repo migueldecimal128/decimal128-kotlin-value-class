@@ -38,9 +38,6 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // fixed-point kernels (FixedPointTrig) or, when their error bound does not decide the rounding,
 // to the base-2 float kernel (Base2FloatKernel).
 
-private const val TRIG_SIN_PI: Int = 0
-private const val TRIG_COS_PI: Int = 1
-private const val TRIG_TAN_PI: Int = 2
 
 private fun kernel(fn: Int, neg: Boolean, nLo: Long, nHi: Long, k: Int, a: Int, rounding: Int, ctxnull: Context?): Decimal128 {
     if ((fn == TRIG_PI_FUNCTION_COS) && (digitLen_u128(nLo, nHi) - k <= -18)) {
@@ -80,14 +77,13 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
     val k = -d128_qExp(x)
     if (((cLo or cHi) == 0L) || (k <= 0)) { // an integer: its multiples of 10 are even
         val odd = (k == 0) && ((cLo and 1L) != 0L)
-        if (fn == TRIG_COS_PI) {
+        if (fn == TRIG_PI_FUNCTION_COS) {
             return one(odd, ctxnull)
         }
-        return d128_zero(if (fn == TRIG_TAN_PI) (xneg != odd) else xneg, 0) // 9.2.1
+        return d128_zero(if (fn == TRIG_PI_FUNCTION_TAN) (xneg != odd) else xneg, 0) // 9.2.1
     }
     if (k > 34) { // |x| below 1/10
-        val kn = if (fn == TRIG_SIN_PI) TRIG_PI_FUNCTION_SIN else if (fn == TRIG_COS_PI) TRIG_PI_FUNCTION_COS else TRIG_PI_FUNCTION_TAN
-        return kernel(kn, if (fn == TRIG_COS_PI) false else xneg, cLo, cHi, k, 0, rounding, ctxnull)
+        return kernel(fn, if (fn == TRIG_PI_FUNCTION_COS) false else xneg, cLo, cHi, k, 0, rounding, ctxnull)
     }
     // |x| = m + lo / 10^k, m odd or even
     val dLo = fixedPowerOfTenLow(k)
@@ -97,15 +93,15 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
     var loLo = lo[0]
     var loHi = lo[1]
     if ((loLo or loHi) == 0L) {
-        if (fn == TRIG_COS_PI) {
+        if (fn == TRIG_PI_FUNCTION_COS) {
             return one(odd, ctxnull)
         }
-        return d128_zero(if (fn == TRIG_TAN_PI) (xneg != odd) else xneg, 0)
+        return d128_zero(if (fn == TRIG_PI_FUNCTION_TAN) (xneg != odd) else xneg, 0)
     }
     // lo2 = 2 lo, lo4 = 4 lo: below 2^115, as lo is below 10^34
     var lo2Lo = loLo shl 1
     var lo2Hi = (loHi shl 1) or (loLo ushr 63)
-    if (fn == TRIG_TAN_PI) {
+    if (fn == TRIG_PI_FUNCTION_TAN) {
         if ((lo2Lo == dLo) && (lo2Hi == dHi)) {
             return ctxSignalDivByZero_ctxnull(ctxnull, xneg != odd) // 9.2.1
         }
@@ -130,24 +126,24 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
         return kernel(TRIG_PI_FUNCTION_COT, neg, dLo - lo2Lo, dHi - lo2Hi - (if (unsignedLT(dLo, lo2Lo)) 1L else 0L), k, 1, rounding, ctxnull)
     }
     // sin pi (m + f) = (-1)^m sin pi f, cos pi (m + f) = (-1)^m cos pi f
-    var neg = if (fn == TRIG_SIN_PI) (xneg != odd) else odd
+    var neg = if (fn == TRIG_PI_FUNCTION_SIN) (xneg != odd) else odd
     if (isBelow128(dLo, dHi, lo2Lo, lo2Hi)) { // sin pi (1 - f) = sin pi f, cos pi (1 - f) = -cos pi f
         val subLo = dLo - loLo
         loHi = dHi - loHi - (if (unsignedLT(dLo, loLo)) 1L else 0L)
         loLo = subLo
         lo2Lo = loLo shl 1
         lo2Hi = (loHi shl 1) or (loLo ushr 63)
-        if (fn == TRIG_COS_PI) {
+        if (fn == TRIG_PI_FUNCTION_COS) {
             neg = !neg
         }
     }
     if (isAtMost128(dLo, dHi, lo2Lo, lo2Hi)) { // f = 1/2
-        return if (fn == TRIG_SIN_PI) one(neg, ctxnull) else d128_zero(false, 0)
+        return if (fn == TRIG_PI_FUNCTION_SIN) one(neg, ctxnull) else d128_zero(false, 0)
     }
     val lo4Lo = lo2Lo shl 1
     val lo4Hi = (lo2Hi shl 1) or (lo2Lo ushr 63)
     val near = isAtMost128(lo4Lo, lo4Hi, dLo, dHi) // f at most 1/4: the kernel of the function itself
-    val kn = if ((fn == TRIG_SIN_PI) == near) TRIG_PI_FUNCTION_SIN else TRIG_PI_FUNCTION_COS
+    val kn = if ((fn == TRIG_PI_FUNCTION_SIN) == near) TRIG_PI_FUNCTION_SIN else TRIG_PI_FUNCTION_COS
     if (near) {
         return kernel(kn, neg, loLo, loHi, k, 0, rounding, ctxnull)
     }
@@ -156,49 +152,49 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
 }
 
 internal fun d128_sinPi_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trigPi(TRIG_SIN_PI, x, rounding, ctxnull)
+    return trigPi(TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull)
 }
 
 internal fun d128_sinPi_tte(x: Decimal128): Decimal128 {
-    return trigPi(TRIG_SIN_PI, x, ROUND_TIES_TO_EVEN, null)
+    return trigPi(TRIG_PI_FUNCTION_SIN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_sinPi_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trigPi(TRIG_SIN_PI, x, rnd, null)
+    return trigPi(TRIG_PI_FUNCTION_SIN, x, rnd, null)
 }
 
 internal fun d128_sinPi_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trigPi(TRIG_SIN_PI, x, ctx.round, ctx)
+    return trigPi(TRIG_PI_FUNCTION_SIN, x, ctx.round, ctx)
 }
 
 internal fun d128_cosPi_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trigPi(TRIG_COS_PI, x, rounding, ctxnull)
+    return trigPi(TRIG_PI_FUNCTION_COS, x, rounding, ctxnull)
 }
 
 internal fun d128_cosPi_tte(x: Decimal128): Decimal128 {
-    return trigPi(TRIG_COS_PI, x, ROUND_TIES_TO_EVEN, null)
+    return trigPi(TRIG_PI_FUNCTION_COS, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_cosPi_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trigPi(TRIG_COS_PI, x, rnd, null)
+    return trigPi(TRIG_PI_FUNCTION_COS, x, rnd, null)
 }
 
 internal fun d128_cosPi_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trigPi(TRIG_COS_PI, x, ctx.round, ctx)
+    return trigPi(TRIG_PI_FUNCTION_COS, x, ctx.round, ctx)
 }
 
 internal fun d128_tanPi_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trigPi(TRIG_TAN_PI, x, rounding, ctxnull)
+    return trigPi(TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull)
 }
 
 internal fun d128_tanPi_tte(x: Decimal128): Decimal128 {
-    return trigPi(TRIG_TAN_PI, x, ROUND_TIES_TO_EVEN, null)
+    return trigPi(TRIG_PI_FUNCTION_TAN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_tanPi_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trigPi(TRIG_TAN_PI, x, rnd, null)
+    return trigPi(TRIG_PI_FUNCTION_TAN, x, rnd, null)
 }
 
 internal fun d128_tanPi_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trigPi(TRIG_TAN_PI, x, ctx.round, ctx)
+    return trigPi(TRIG_PI_FUNCTION_TAN, x, ctx.round, ctx)
 }

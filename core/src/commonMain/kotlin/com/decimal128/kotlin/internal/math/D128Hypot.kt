@@ -38,7 +38,7 @@ import kotlin.math.sqrt
 // correctly rounded in every rounding direction. An exact result takes the preferred exponent
 // min(Q(x), Q(y)) (IEEE 754-2019 9.2.2), or as near to it as 34 digits allow.
 //
-// In Kotlin: a three-word fraction (the C's F3) is a LongArray(3), and a 128-bit value (the
+// In Kotlin: a three-word fraction (the C's FixedThreeWords) is a LongArray(3), and a 128-bit value (the
 // C's u128) its two words. shl, ushr, and, or and xor bind more loosely than arithmetic, so
 // every expression that mixes them is parenthesized.
 
@@ -154,24 +154,24 @@ private fun rootExact(r: LongArray, n: LongArray): Boolean {
     val u = LongArray(3)
     val t = LongArray(3)
     for (i in 0 until 2) {
-        f3Square(u, q)
-        f3Multiply(u, u, a) // near 1/4
+        fixedSquare(u, q)
+        fixedMultiply(u, u, a) // near 1/4
         val low = unsignedLT(u[2], quarter[2])
         if (low) {
-            f3Sub(t, quarter, u)
+            fixedSubtract(t, quarter, u)
         } else {
-            f3Sub(t, u, quarter)
+            fixedSubtract(t, u, quarter)
         }
-        f3Multiply(t, t, q)
-        f3Add(t, t, t)
+        fixedMultiply(t, t, q)
+        fixedAdd(t, t, t)
         if (low) {
-            f3Add(q, q, t)
+            fixedAdd(q, q, t)
         } else {
-            f3Sub(q, q, t)
+            fixedSubtract(q, q, t)
         }
     }
     val s = LongArray(3)
-    f3Multiply(s, a, q) // sqrt(a) / 2, low by a few last bits
+    fixedMultiply(s, a, q) // sqrt(a) / 2, low by a few last bits
     wordsShiftRight(r, 3, s, 3, sh / 2 - 1)
     val p = LongArray(6)
     val e = LongArray(6)
@@ -285,7 +285,7 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
         var zHi = r[1]
         val q10 = LongArray(2)
         while (e < low) {
-            fixedDivide128ByPowerOfTen(q10, zLo, zHi, 1)
+            unsignedDividePow10(q10, zLo, zHi, 1)
             if (zLo - q10[0] * 10L != 0L) {
                 break
             }

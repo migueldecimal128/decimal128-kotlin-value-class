@@ -369,21 +369,21 @@ private fun expMinusOneNear0(
     val h = FIXED_FACT[13].copyOf()
     val t = LongArray(3)
     for (k in 12 downTo 2) {
-        f3Multiply(t, h, f)
+        fixedMultiply(t, h, f)
         if (neg) {
-            f3Sub(h, FIXED_FACT[k], t)
+            fixedSubtract(h, FIXED_FACT[k], t)
         } else {
-            f3Add(h, FIXED_FACT[k], t)
+            fixedAdd(h, FIXED_FACT[k], t)
         }
     }
-    f3Multiply(t, f, h)
-    f3Multiply(t, z, t)
+    fixedMultiply(t, f, h)
+    fixedMultiply(t, z, t)
     val y = LongArray(3)
     var carry = 0L
     if (neg) {
-        f3Sub(y, z, t)
+        fixedSubtract(y, z, t)
     } else {
-        carry = f3Add(y, z, t)
+        carry = fixedAdd(y, z, t)
     }
     val m = longArrayOf(y[0], y[1], y[2], carry)
     return fixedRound(m, 4, 192 + g, guess, neg, 70, rounding, ctxnull)

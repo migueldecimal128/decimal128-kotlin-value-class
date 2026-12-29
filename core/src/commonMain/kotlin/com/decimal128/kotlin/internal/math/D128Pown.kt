@@ -45,7 +45,7 @@ import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 
 /** The exact path keeps c^|n| whole when it fits in this many bits (16 words). */
 private const val EXACT_POWER_MAX_BITS = 1024
-private const val EXACT_POWER_MAX_WORDS = EXACT_POWER_MAX_BITS / 64
+private const val EXACT_POWER_MAX_U64_COUNT = EXACT_POWER_MAX_BITS / 64
 
 /**
  * The digits the exact path hands to the rounding: the format's 34 and 3 more, as the
@@ -54,7 +54,7 @@ private const val EXACT_POWER_MAX_WORDS = EXACT_POWER_MAX_BITS / 64
  */
 private const val EXACT_POWER_KEPT_DIGITS = 37
 
-private fun trimmedWordCount(words: LongArray, countIn: Int): Int {
+private fun trimmedU64Count(words: LongArray, countIn: Int): Int {
     var count = countIn
     while (count > 0 && words[count - 1] == 0L) {
         count--
@@ -62,15 +62,15 @@ private fun trimmedWordCount(words: LongArray, countIn: Int): Int {
     return count
 }
 
-private fun wordStringBitLength(words: LongArray, count: Int): Int {
+private fun u64StringBitLength(words: LongArray, count: Int): Int {
     return if (count == 0) 0 else 64 * (count - 1) + (64 - words[count - 1].countLeadingZeroBits())
 }
 
 /**
- * multiplyWordStrings sets product (room for aCount + bCount words) to a * b and returns
+ * multiplyU64Strings sets product (room for aCount + bCount words) to a * b and returns
  * its word count without leading zero words.
  */
-private fun multiplyWordStrings(product: LongArray, a: LongArray, aCount: Int, b: LongArray, bCount: Int): Int {
+private fun multiplyU64Strings(product: LongArray, a: LongArray, aCount: Int, b: LongArray, bCount: Int): Int {
     for (i in 0 until aCount + bCount) {
         product[i] = 0L
     }
@@ -91,14 +91,14 @@ private fun multiplyWordStrings(product: LongArray, a: LongArray, aCount: Int, b
         }
         product[i + bCount] = carry
     }
-    return trimmedWordCount(product, aCount + bCount)
+    return trimmedU64Count(product, aCount + bCount)
 }
 
 /**
- * multiplyWordStringBySmall multiplies words (count words, room for one more) by factor
+ * multiplyU64StringBySmall multiplies words (count words, room for one more) by factor
  * in place and returns the new count.
  */
-private fun multiplyWordStringBySmall(words: LongArray, count: Int, factor: Long): Int {
+private fun multiplyU64StringBySmall(words: LongArray, count: Int, factor: Long): Int {
     var carry = 0L
     for (i in 0 until count) {
         val wi = words[i]
@@ -110,48 +110,48 @@ private fun multiplyWordStringBySmall(words: LongArray, count: Int, factor: Long
         carry = high + carryLo
     }
     words[count] = carry
-    return trimmedWordCount(words, count + 1)
+    return trimmedU64Count(words, count + 1)
 }
 
-/** powerOfTenWords sets words (room for WORD_STRING_MAX_WORDS) to 10^digits and returns its word count. */
-private fun powerOfTenWords(words: LongArray, digitsIn: Int): Int {
+/** powerOfTenU64String sets words (room for U64_STRING_MAX_COUNT) to 10^digits and returns its word count. */
+private fun powerOfTenU64String(words: LongArray, digitsIn: Int): Int {
     var digits = digitsIn
     words[0] = 1L
     var count = 1
     while (digits >= 19) {
-        count = multiplyWordStringBySmall(words, count, pow10_128_dw0(19))
+        count = multiplyU64StringBySmall(words, count, pow10_128_dw0(19))
         digits -= 19
     }
     if (digits > 0) {
-        count = multiplyWordStringBySmall(words, count, pow10_128_dw0(digits))
+        count = multiplyU64StringBySmall(words, count, pow10_128_dw0(digits))
     }
     return count
 }
 
 /**
- * exactCoefficientPower sets power (room for 2 * EXACT_POWER_MAX_WORDS words) to
+ * exactCoefficientPower sets power (room for 2 * EXACT_POWER_MAX_U64_COUNT words) to
  * coefficient^count, by squaring and multiplying, and returns its word count. The caller
  * has checked that the power fits in EXACT_POWER_MAX_BITS.
  */
-private fun exactCoefficientPower(power: LongArray, coefficient: LongArray, coefficientWords: Int, count: Long): Int {
-    var current = LongArray(2 * EXACT_POWER_MAX_WORDS)
-    var next = LongArray(2 * EXACT_POWER_MAX_WORDS)
-    coefficient.copyInto(current, 0, 0, coefficientWords)
-    var currentWords = coefficientWords
+private fun exactCoefficientPower(power: LongArray, coefficient: LongArray, coefficientU64Count: Int, count: Long): Int {
+    var current = LongArray(2 * EXACT_POWER_MAX_U64_COUNT)
+    var next = LongArray(2 * EXACT_POWER_MAX_U64_COUNT)
+    coefficient.copyInto(current, 0, 0, coefficientU64Count)
+    var currentU64Count = coefficientU64Count
     for (bit in (64 - count.countLeadingZeroBits()) - 2 downTo 0) {
-        currentWords = multiplyWordStrings(next, current, currentWords, current, currentWords)
+        currentU64Count = multiplyU64Strings(next, current, currentU64Count, current, currentU64Count)
         var swap = current
         current = next
         next = swap
         if (((count ushr bit) and 1L) != 0L) {
-            currentWords = multiplyWordStrings(next, current, currentWords, coefficient, coefficientWords)
+            currentU64Count = multiplyU64Strings(next, current, currentU64Count, coefficient, coefficientU64Count)
             swap = current
             current = next
             next = swap
         }
     }
-    current.copyInto(power, 0, 0, currentWords)
-    return currentWords
+    current.copyInto(power, 0, 0, currentU64Count)
+    return currentU64Count
 }
 
 /**
@@ -185,19 +185,19 @@ private fun pownByExactPower(x: Decimal128, n: Int, rounding: Int, ctxnull: Cont
         coefficient[1] = high
         exponent++
     }
-    val coefficientWords = if (coefficient[1] != 0L) 2 else 1
+    val coefficientU64Count = if (coefficient[1] != 0L) 2 else 1
     val count = if (n < 0) -n.toLong() else n.toLong()
-    val coefficientBits = wordStringBitLength(coefficient, coefficientWords)
+    val coefficientBits = u64StringBitLength(coefficient, coefficientU64Count)
     if (coefficientBits.toLong() * count > EXACT_POWER_MAX_BITS) {
         return null
     }
     val negative = d128_signFlag(x) && (n and 1) != 0
-    val power = LongArray(2 * EXACT_POWER_MAX_WORDS + 1)
-    val powerWords = exactCoefficientPower(power, coefficient, coefficientWords, count)
-    val powerBits = wordStringBitLength(power, powerWords)
+    val power = LongArray(2 * EXACT_POWER_MAX_U64_COUNT + 1)
+    val powerU64Count = exactCoefficientPower(power, coefficient, coefficientU64Count, count)
+    val powerBits = u64StringBitLength(power, powerU64Count)
     val powerExponent = exponent.toLong() * count
     val remainderNonzero: Boolean
-    val kept = LongArray(WORD_STRING_MAX_WORDS)
+    val kept = LongArray(U64_STRING_MAX_COUNT)
     val keptExponent: Long
     if (n > 0) {
         if (powerBits <= 126) {
@@ -205,17 +205,17 @@ private fun pownByExactPower(x: Decimal128, n: Int, rounding: Int, ctxnull: Cont
         }
         // Drop all but the first 37 or 38 digits: power / 10^dropped.
         val dropped = decimalDigitsAtMost(powerBits) - EXACT_POWER_KEPT_DIGITS
-        val tenToDropped = LongArray(WORD_STRING_MAX_WORDS)
-        val tenWords = powerOfTenWords(tenToDropped, dropped)
-        remainderNonzero = divideWordStrings(kept, power, powerWords, tenToDropped, tenWords)
+        val tenToDropped = LongArray(U64_STRING_MAX_COUNT)
+        val tenU64Count = powerOfTenU64String(tenToDropped, dropped)
+        remainderNonzero = divideU64Strings(kept, power, powerU64Count, tenToDropped, tenU64Count)
         keptExponent = powerExponent + dropped
     } else {
         // 1 / (power * 10^powerExponent) = (10^scale / power) * 10^(-scale - powerExponent),
         // with scale such that the quotient has 36 or 37 digits.
         val scale = decimalDigitsAtMost(powerBits) + EXACT_POWER_KEPT_DIGITS - 1
-        val tenToScale = LongArray(WORD_STRING_MAX_WORDS)
-        val tenWords = powerOfTenWords(tenToScale, scale)
-        remainderNonzero = divideWordStrings(kept, tenToScale, tenWords, power, powerWords)
+        val tenToScale = LongArray(U64_STRING_MAX_COUNT)
+        val tenU64Count = powerOfTenU64String(tenToScale, scale)
+        remainderNonzero = divideU64Strings(kept, tenToScale, tenU64Count, power, powerU64Count)
         keptExponent = -scale.toLong() - powerExponent
     }
     if (!remainderNonzero) {

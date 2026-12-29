@@ -74,7 +74,7 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
     }
     val signBit = (x.ubdHi64 xor y.ubdHi64) and (1L shl 49) // the quotient's sign, at bit 49
     val exp = d128_qExp(x) - d128_qExp(y) // the preferred exponent
-    val db = digitLen_word(b)
+    val db = digitLen_u64(b)
 
     if (b == pow10_128_dw0(db - 1)) {
         // A power of ten.
@@ -136,7 +136,7 @@ internal fun d128_divide_tte(x: Decimal128, y: Decimal128): Decimal128 {
     if (xhi == 0L) {
         // One-word dividend: whichever coefficient is shorter is scaled by the difference
         // in digits, the other by 10^0.
-        val e = db - digitLen_word(a)
+        val e = db - digitLen_u64(a)
         val ea = maxOf(e, 0)
         val eb = maxOf(-e, 0)
         val pa = pow10_128_dw0(ea)
@@ -395,9 +395,9 @@ internal fun divideSlow_tte(x: Decimal128, y: Decimal128): Decimal128 {
     return Decimal128(q0, (e2.toLong() shl 50) or signBit or q1)
 }
 
-// digitLen_word is the number of decimal digits of c (0 for 0): the estimate from the bit
+// digitLen_u64 is the number of decimal digits of c (0 for 0): the estimate from the bit
 // length is the count or one short, and it is short exactly when c - 10^t does not borrow.
-internal fun digitLen_word(c: Long): Int {
+internal fun digitLen_u64(c: Long): Int {
     val t = (bitLen_u64(c) * 1233) shr 12
     return t + 1 - borrow(c, pow10_128_dw0(t)).toInt()
 }

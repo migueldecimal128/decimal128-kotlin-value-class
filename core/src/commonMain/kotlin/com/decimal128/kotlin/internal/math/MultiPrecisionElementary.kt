@@ -1052,17 +1052,17 @@ private fun divideFloats(a: WordArena, n: Int, x: MultiWordFloat, y: MultiWordFl
     return z
 }
 
-/** The most words divideWordStrings takes in its dividend or its divisor. */
-internal const val WORD_STRING_MAX_WORDS: Int = 24
+/** The most words divideU64Strings takes in its dividend or its divisor. */
+internal const val U64_STRING_MAX_COUNT: Int = 24
 
 /**
- * divideWordStrings sets quotient to floor(dividend / divisor), where both are unsigned
+ * divideU64Strings sets quotient to floor(dividend / divisor), where both are unsigned
  * integers stored as words, least significant first, and returns whether the remainder
  * is nonzero. divisor's top word is not zero, divisorCount <= dividendCount <=
- * WORD_STRING_MAX_WORDS, and quotient has room for dividendCount - divisorCount + 2
+ * U64_STRING_MAX_COUNT, and quotient has room for dividendCount - divisorCount + 2
  * words, the top ones zero.
  */
-internal fun divideWordStrings(
+internal fun divideU64Strings(
     quotient: LongArray, dividend: LongArray, dividendCount: Int, divisor: LongArray, divisorCount: Int,
 ): Boolean {
     if (divisorCount == 1) {
@@ -1084,8 +1084,8 @@ internal fun divideWordStrings(
     }
     // Knuth's algorithm D (divideWords) on the operands shifted so that the
     // divisor's top bit is set, with a zero word on top of the dividend.
-    val shiftedDivisor = LongArray(WORD_STRING_MAX_WORDS)
-    val shiftedDividend = LongArray(WORD_STRING_MAX_WORDS + 2)
+    val shiftedDivisor = LongArray(U64_STRING_MAX_COUNT)
+    val shiftedDividend = LongArray(U64_STRING_MAX_COUNT + 2)
     val shift = leadingZeros64(divisor[divisorCount - 1])
     for (i in divisorCount - 1 downTo 0) {
         val below = if (i > 0) divisor[i - 1] else 0L

@@ -60,17 +60,17 @@ internal fun cmp754Signaling(x: Decimal128, y: Decimal128): Int {
 
 // Whether x and y are both finite with one-word coefficients: their high words hold
 // only the exponent and the sign. An infinity or a NaN has bits set there.
-private fun bothOneWord(x: Decimal128, y: Decimal128): Boolean {
+private fun both_coeff64(x: Decimal128, y: Decimal128): Boolean {
     return ((x.ubdHi64 or y.ubdHi64) and ((1L shl 49) - 1)) == 0L
 }
 
-// `cmpOneWord` (Go's ubdCmpWord) returns -1, 0 or 1 as x is below, equal to or
-// above y, for x and y that pass `bothOneWord`. The coefficient of the operand with
+// `cmp_coeff64` (Go's ubdCmpWord) returns -1, 0 or 1 as x is below, equal to or
+// above y, for x and y that pass `both_coeff64`. The coefficient of the operand with
 // the larger exponent is scaled by 10^gap, gap capped at 19 (a larger gap with a
 // nonzero coefficient decides by itself), and compared with the other after one
 // 64-by-64-bit multiply; the result is chosen without branches. The coefficients
 // are unsigned: the compares go through unsignedLT.
-private fun cmpOneWord(x: Decimal128, y: Decimal128): Int {
+private fun cmp_coeff64(x: Decimal128, y: Decimal128): Int {
     val xCoefficient = x.ubdLo64
     val yCoefficient = y.ubdLo64
     // The sign that counts: a zero is not negative.
@@ -131,26 +131,26 @@ private fun cmp754SignalingSlow(x: Decimal128, y: Decimal128): Int {
 
 // The quiet core for the entries without a context: inline, the same sign and
 // exponent with one-word coefficients, then any other pair of one-word coefficients
-// (cmpOneWord); every other pair goes to cmp754QuietSlow. Taking the
+// (cmp_coeff64); every other pair goes to cmp754QuietSlow. Taking the
 // second one-word case inline keeps a call off it (in decimal128-c it cost POWER9
 // taxi_trips and tax_preparation time).
-private fun cmp754QuietWithWordPath(x: Decimal128, y: Decimal128): Int {
+private fun cmp754QuietWithCoeff64Path(x: Decimal128, y: Decimal128): Int {
     if (sameHi64_coeff64(x, y)) {
         return fromSignum(cmp_sameHi64(x, y))
     }
-    if (bothOneWord(x, y)) {
-        return fromSignum(cmpOneWord(x, y))
+    if (both_coeff64(x, y)) {
+        return fromSignum(cmp_coeff64(x, y))
     }
     return cmp754QuietSlow(x, y)
 }
 
 // The signaling core for the entries without a context, as the quiet one.
-private fun cmp754SignalingWithWordPath(x: Decimal128, y: Decimal128): Int {
+private fun cmp754SignalingWithCoeff64Path(x: Decimal128, y: Decimal128): Int {
     if (sameHi64_coeff64(x, y)) {
         return fromSignum(cmp_sameHi64(x, y))
     }
-    if (bothOneWord(x, y)) {
-        return fromSignum(cmpOneWord(x, y))
+    if (both_coeff64(x, y)) {
+        return fromSignum(cmp_coeff64(x, y))
     }
     return cmp754SignalingSlow(x, y)
 }
@@ -160,13 +160,13 @@ private fun cmp754SignalingWithWordPath(x: Decimal128, y: Decimal128): Int {
 // IEEE 754 quiet compare. Returns a `CMP754_*` code; NaN operands yield
 // `CMP754_UNORDERED`.
 internal fun d128_cmp754Quiet(x: Decimal128, y: Decimal128): Int {
-    return cmp754QuietWithWordPath(x, y)
+    return cmp754QuietWithCoeff64Path(x, y)
 }
 
 // IEEE 754 signaling compare. As `d128_cmp754Quiet`, but signals invalid on any
 // NaN. Returns a `CMP754_*` code.
 internal fun d128_cmp754Signaling(x: Decimal128, y: Decimal128): Int {
-    return cmp754SignalingWithWordPath(x, y)
+    return cmp754SignalingWithCoeff64Path(x, y)
 }
 
 // ----- Magnitude compare (FNZ vs FNZ) -----
@@ -230,114 +230,114 @@ private fun eExpFnz(qExp: Int, digitLen: Int): Int {
 // ----- Quiet Boolean predicates (11) -----
 
 internal fun d128_isEqual(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) == CMP754_EQ
+    return cmp754QuietWithCoeff64Path(x, y) == CMP754_EQ
 }
 
 internal fun d128_isNotEqual(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) != CMP754_EQ
+    return cmp754QuietWithCoeff64Path(x, y) != CMP754_EQ
 }
 
 internal fun d128_isLess(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) == CMP754_LT
+    return cmp754QuietWithCoeff64Path(x, y) == CMP754_LT
 }
 
 internal fun d128_isLessEqual(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754QuietWithWordPath(x, y)
+    val r = cmp754QuietWithCoeff64Path(x, y)
     return r == CMP754_LT || r == CMP754_EQ
 }
 
 internal fun d128_isGreater(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) == CMP754_GT
+    return cmp754QuietWithCoeff64Path(x, y) == CMP754_GT
 }
 
 internal fun d128_isGreaterEqual(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754QuietWithWordPath(x, y)
+    val r = cmp754QuietWithCoeff64Path(x, y)
     return r == CMP754_GT || r == CMP754_EQ
 }
 
 internal fun d128_isUnordered(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) == CMP754_UNORDERED
+    return cmp754QuietWithCoeff64Path(x, y) == CMP754_UNORDERED
 }
 
 internal fun d128_isOrdered(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) != CMP754_UNORDERED
+    return cmp754QuietWithCoeff64Path(x, y) != CMP754_UNORDERED
 }
 
 // `not(x > y)` -- true when `x <= y` or unordered. Distinct from
 // `isLessEqual` because NaN cases differ: this returns true on
 // unordered, the other false.
 internal fun d128_isNotGreater(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) != CMP754_GT
+    return cmp754QuietWithCoeff64Path(x, y) != CMP754_GT
 }
 
 // `not(x < y)` -- true when `x >= y` or unordered.
 internal fun d128_isNotLess(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754QuietWithWordPath(x, y) != CMP754_LT
+    return cmp754QuietWithCoeff64Path(x, y) != CMP754_LT
 }
 
 // True when `x > y` or unordered.
 internal fun d128_isGreaterUnordered(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754QuietWithWordPath(x, y)
+    val r = cmp754QuietWithCoeff64Path(x, y)
     return r == CMP754_GT || r == CMP754_UNORDERED
 }
 
 // True when `x < y` or unordered.
 internal fun d128_isLessUnordered(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754QuietWithWordPath(x, y)
+    val r = cmp754QuietWithCoeff64Path(x, y)
     return r == CMP754_LT || r == CMP754_UNORDERED
 }
 
 // ----- Signaling Boolean predicates (11) -----
 
 internal fun d128_isEqualSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) == CMP754_EQ
+    return cmp754SignalingWithCoeff64Path(x, y) == CMP754_EQ
 }
 
 internal fun d128_isNotEqualSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) != CMP754_EQ
+    return cmp754SignalingWithCoeff64Path(x, y) != CMP754_EQ
 }
 
 internal fun d128_isLessSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) == CMP754_LT
+    return cmp754SignalingWithCoeff64Path(x, y) == CMP754_LT
 }
 
 internal fun d128_isLessEqualSignaling(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754SignalingWithWordPath(x, y)
+    val r = cmp754SignalingWithCoeff64Path(x, y)
     return r == CMP754_LT || r == CMP754_EQ
 }
 
 internal fun d128_isGreaterSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) == CMP754_GT
+    return cmp754SignalingWithCoeff64Path(x, y) == CMP754_GT
 }
 
 internal fun d128_isGreaterEqualSignaling(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754SignalingWithWordPath(x, y)
+    val r = cmp754SignalingWithCoeff64Path(x, y)
     return r == CMP754_GT || r == CMP754_EQ
 }
 
 internal fun d128_isUnorderedSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) == CMP754_UNORDERED
+    return cmp754SignalingWithCoeff64Path(x, y) == CMP754_UNORDERED
 }
 
 internal fun d128_isOrderedSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) != CMP754_UNORDERED
+    return cmp754SignalingWithCoeff64Path(x, y) != CMP754_UNORDERED
 }
 
 internal fun d128_isNotGreaterSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) != CMP754_GT
+    return cmp754SignalingWithCoeff64Path(x, y) != CMP754_GT
 }
 
 internal fun d128_isNotLessSignaling(x: Decimal128, y: Decimal128): Boolean {
-    return cmp754SignalingWithWordPath(x, y) != CMP754_LT
+    return cmp754SignalingWithCoeff64Path(x, y) != CMP754_LT
 }
 
 internal fun d128_isGreaterUnorderedSignaling(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754SignalingWithWordPath(x, y)
+    val r = cmp754SignalingWithCoeff64Path(x, y)
     return r == CMP754_GT || r == CMP754_UNORDERED
 }
 
 internal fun d128_isLessUnorderedSignaling(x: Decimal128, y: Decimal128): Boolean {
-    val r = cmp754SignalingWithWordPath(x, y)
+    val r = cmp754SignalingWithCoeff64Path(x, y)
     return r == CMP754_LT || r == CMP754_UNORDERED
 }
 

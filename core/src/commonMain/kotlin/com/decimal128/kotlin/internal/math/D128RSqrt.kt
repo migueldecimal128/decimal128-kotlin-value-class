@@ -88,7 +88,7 @@ internal fun d128_rSqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
 }
 
 // The number of words of w[0 ..< n] up to its top nonzero one (the C's wordCount).
-private fun rSqrtWordCount(w: LongArray, nIn: Int): Int {
+private fun rSqrtU64Count(w: LongArray, nIn: Int): Int {
     var n = nIn
     while ((n > 1) && (w[n - 1] == 0L)) {
         n--
@@ -137,11 +137,11 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     val t2 = longArrayOf(pow10w(m2, 0), pow10w(m2, 1), pow10w(m2, 2), pow10w(m2, 3))
     val n = LongArray(8)
     mul_u64Array(n, 0, t1, 4, t2, 4)
-    val nn = rSqrtWordCount(n, 8)
-    val nc = rSqrtWordCount(c, 2)
+    val nn = rSqrtU64Count(n, 8)
+    val nc = rSqrtU64Count(c, 2)
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
-    val quotient = LongArray(WORD_STRING_MAX_WORDS)
-    val fraction = divideWordStrings(quotient, n, nn, c, nc)
+    val quotient = LongArray(U64_STRING_MAX_COUNT)
+    val fraction = divideU64Strings(quotient, n, nn, c, nc)
     val r = longArrayOf(quotient[0], quotient[1], quotient[2], quotient[3])
     val sU = isqrtFloor(U256(r[0], r[1], r[2], r[3])) // s^2 <= R < (s + 1)^2
     val s = longArrayOf(sU.dw0, sU.dw1, sU.dw2, sU.dw3)

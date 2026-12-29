@@ -224,14 +224,14 @@ internal fun fixedPointTrigPi(
     }
     val o = LongArray(7)
     val sh = ofDecimal_u64Array(o, nLo, nHi, -k) + a // g = o / 2^sh, o at least 2^255
-    return trigPiOfWords(fn, neg, o, 7, sh, 250, rounding, ctxnull)
+    return trigPiOfU64Array(fn, neg, o, 7, sh, 250, rounding, ctxnull)
 }
 
 /**
  * fn of pi g, g = o / 2^sh in (0, 1/4], o of no words (at most 10) and at least 2^255, its
  * relative error below 2^-rel.
  */
-private fun trigPiOfWords(
+private fun trigPiOfU64Array(
     fn: Int, neg: Boolean, o: LongArray, no: Int, sh: Int, rel: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128? {
     // sin pi g = sn / 2^(192 + zs), vers pi g = vs / 2^192
@@ -385,7 +385,7 @@ private fun trigPiOfFraction(
     val a4 = LongArray(4)
     shr_u64Array(a4, 4, g, 10, bits - 256) // the top 256 bits, low by below 2^-255 of them
     if (k == 0) {
-        return trigPiOfWords(fn, neg, a4, 4, 768 + a - bits, rel, rounding, ctxnull)
+        return trigPiOfU64Array(fn, neg, a4, 4, 768 + a - bits, rel, rounding, ctxnull)
     }
     val j = (15 + k) shr 4
     val m = powerOfTen128Lo(16 * j - k)
@@ -393,7 +393,7 @@ private fun trigPiOfFraction(
     val o = LongArray(9)
     mul_u64Array(t5, 0, a4, 4, longArrayOf(m), 1)
     mul_u64Array(o, 0, t5, 5, FIXED_P10[j], 4)
-    return trigPiOfWords(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rounding, ctxnull)
+    return trigPiOfU64Array(fn, neg, o, 9, FIXED_P10_SHIFT[j] + 768 + a - bits, rel, rounding, ctxnull)
 }
 
 /**

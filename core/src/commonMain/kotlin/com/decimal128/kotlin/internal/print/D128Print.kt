@@ -52,12 +52,12 @@ private fun d128ToString(x: Decimal128, formatStyle: Int): String {
     // a minus sign is always written; routines overwrite it for non-negatives
     ascii.set(0, ascii_minus)
     if (d128_isFinite(x)) {
-        return toFiniteString(d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle, ascii)
+        return toFiniteString(ascii, d128_signFlag(x), d128_qExp(x), d128_u128(x), formatStyle)
     }
     if (formatStyle == FORMAT_INTEL_LIBBID) {
         return toIntelLibbidNonFinite(x)
     }
-    return toNonFiniteString(x, ascii)
+    return toNonFiniteString(ascii, x)
 }
 
 // Canonical GDAS specials. Layout: [Inf+, Inf-, NaN+, NaN-, sNaN+, sNaN-]
@@ -70,7 +70,7 @@ private val INTEL_LIBBID_SPECIAL_STRINGS = arrayOf(
     "+Inf", "-Inf", "+NaN", "-NaN", "+SNaN", "-SNaN"
 )
 
-private fun toNonFiniteString(x: Decimal128, ascii: AsciiBuffer): String {
+private fun toNonFiniteString(ascii: AsciiBuffer, x: Decimal128): String {
     val signBit = d128_signBit(x)
     if (d128_isInfinite(x)) {
         return SPECIAL_VALUE_STRINGS[signBit]
@@ -107,27 +107,27 @@ private fun toNonFiniteString(x: Decimal128, ascii: AsciiBuffer): String {
     return ascii.str(totalLen)
 }
 
-internal fun toFiniteString(sign: Boolean, qExp: Int, u128: U128, formatStyle: Int, ascii: AsciiBuffer): String {
+internal fun toFiniteString(ascii: AsciiBuffer, sign: Boolean, qExp: Int, u128: U128, formatStyle: Int): String {
     val digitLen = digitLen_int_128(u128.dw0, u128.dw1)
     val eExp = qExp + (if (digitLen == 0) 0 else digitLen - 1)
     if (formatStyle == FORMAT_COEFFICIENT_QEXP) {
-        return toCoefficientQExpString(sign, qExp, u128, digitLen, ascii)
+        return toCoefficientQExpString(ascii, sign, qExp, u128, digitLen)
     }
     if (formatStyle == FORMAT_INTEL_LIBBID) {
-        return toIntelLibbidString(sign, qExp, u128, digitLen, ascii)
+        return toIntelLibbidString(ascii, sign, qExp, u128, digitLen)
     }
     if (formatStyle != FORMAT_EXPONENTIAL) {
         if (qExp == 0) {
-            return toIntegerString(sign, u128, ascii)
+            return toIntegerString(ascii, sign, u128)
         }
         if (qExp < 0 && eExp >= MIN_PLAIN_EXPONENT) {
-            return toDecimalPointString(sign, qExp, u128, digitLen, ascii)
+            return toDecimalPointString(ascii, sign, qExp, u128, digitLen)
         }
         if (formatStyle == FORMAT_ENGINEERING) {
-            return toEngineeringString(sign, eExp, u128, digitLen, ascii)
+            return toEngineeringString(ascii, sign, eExp, u128, digitLen)
         }
     }
-    return toExponentialString(sign, eExp, u128, digitLen, ascii)
+    return toExponentialString(ascii, sign, eExp, u128, digitLen)
 }
 
 private const val MIN_PLAIN_EXPONENT = -6
@@ -142,7 +142,7 @@ private const val SMALL_INTEGER_MAXX_POW2 = 4
 private const val SMALL_INTEGER_MAXX = 1L shl SMALL_INTEGER_MAXX_POW2
 private const val SMALL_INTEGER_BCE = (1 shl (SMALL_INTEGER_MAXX_POW2 + 1)) - 1
 
-private fun toIntegerString(sign: Boolean, u128: U128, ascii: AsciiBuffer): String {
+private fun toIntegerString(ascii: AsciiBuffer, sign: Boolean, u128: U128): String {
     val signBit = if (sign) 1L else 0L
     if (cmp_int_128x128(u128.dw0, u128.dw1, SMALL_INTEGER_MAXX, 0) < 0) {
         val raw = (signBit shl SMALL_INTEGER_MAXX_POW2) + u128.dw0
@@ -159,7 +159,7 @@ private fun toIntegerString(sign: Boolean, u128: U128, ascii: AsciiBuffer): Stri
     return ascii.str(totalLen)
 }
 
-private fun toDecimalPointString(sign: Boolean, qExp: Int, u128: U128, digitLen: Int, ascii: AsciiBuffer): String {
+private fun toDecimalPointString(ascii: AsciiBuffer, sign: Boolean, qExp: Int, u128: U128, digitLen: Int): String {
     val digitsRightOfDecimal = -qExp
     val leadingZeroCount = maxOf(1 + digitsRightOfDecimal - digitLen, 0)
     val signLen = if (sign) 1 else 0
@@ -193,7 +193,7 @@ private fun toDecimalPointString(sign: Boolean, qExp: Int, u128: U128, digitLen:
     return ascii.str(totalLen)
 }
 
-private fun toExponentialString(sign: Boolean, eExp: Int, u128: U128, digitLen: Int, ascii: AsciiBuffer): String {
+private fun toExponentialString(ascii: AsciiBuffer, sign: Boolean, eExp: Int, u128: U128, digitLen: Int): String {
     val eExpMask = eExp shr 31
     val eExpAbs = (eExp xor eExpMask) - eExpMask
     val signLen = if (sign) 1 else 0
@@ -215,11 +215,11 @@ private fun toExponentialString(sign: Boolean, eExp: Int, u128: U128, digitLen: 
     val iE = signLen + decimalPointLen + printedDigitLen
     ascii.set(iE, ascii_E)
     ascii.set(iE + 1, expSignByte)
-    renderTailDigitsBeforeIndex(expDigitLen, eExpAbs.toLong(), ascii, totalLen)
+    renderTailDigitsBeforeIndex(ascii, totalLen, expDigitLen, eExpAbs.toLong())
     return ascii.str(totalLen)
 }
 
-private fun toEngineeringString(sign: Boolean, eExp: Int, u128: U128, digitLen: Int, ascii: AsciiBuffer): String {
+private fun toEngineeringString(ascii: AsciiBuffer, sign: Boolean, eExp: Int, u128: U128, digitLen: Int): String {
     val signLen = if (sign) 1 else 0
 
     val isZero = digitLen == 0
@@ -289,12 +289,12 @@ private fun toEngineeringString(sign: Boolean, eExp: Int, u128: U128, digitLen: 
     if (adjustedExp != 0) {
         ascii.set(i and ASCII_BCE, ascii_E)
         ascii.set((i + 1) and ASCII_BCE, expSign)
-        uIntToASCII(expDigitLen, adjustedExpAbs, ascii, i + 1 + expSignLen)
+        uIntToASCII(ascii, i + 1 + expSignLen, expDigitLen, adjustedExpAbs)
     }
     return ascii.str(totalLen)
 }
 
-private fun toCoefficientQExpString(sign: Boolean, qExp: Int, u128: U128, digitLen: Int, ascii: AsciiBuffer): String {
+private fun toCoefficientQExpString(ascii: AsciiBuffer, sign: Boolean, qExp: Int, u128: U128, digitLen: Int): String {
     val signLen = if (sign) 1 else 0
     val qExpAbs = abs(qExp)
     val printedDigitLen = maxOf(digitLen, 1)
@@ -313,7 +313,7 @@ private fun toCoefficientQExpString(sign: Boolean, qExp: Int, u128: U128, digitL
     i += 1
     ascii.set(i and ASCII_BCE, expSignByte)
     i += expSignLen
-    u64ToASCII(expDigitLen, qExpAbs.toLong(), ascii, i)
+    u64ToASCII(ascii, i, expDigitLen, qExpAbs.toLong())
     i += expDigitLen
     verify("") { i == totalLen }
     return ascii.str(totalLen)
@@ -321,9 +321,9 @@ private fun toCoefficientQExpString(sign: Boolean, qExp: Int, u128: U128, digitL
 
 // FORMAT_INTEL_LIBBID, the text of Intel libbid's bid128_to_string: the coefficient and
 // qExp form with a sign always, + or -.
-private fun toIntelLibbidString(sign: Boolean, qExp: Int, u128: U128, digitLen: Int, ascii: AsciiBuffer): String {
+private fun toIntelLibbidString(ascii: AsciiBuffer, sign: Boolean, qExp: Int, u128: U128, digitLen: Int): String {
     val signText = if (sign) "-" else "+"
-    return signText + toCoefficientQExpString(false, qExp, u128, digitLen, ascii)
+    return signText + toCoefficientQExpString(ascii, false, qExp, u128, digitLen)
 }
 
 // FORMAT_INTEL_LIBBID's infinities and NaNs: +Inf, -Inf, +NaN, -NaN, +SNaN, -SNaN. A NaN's

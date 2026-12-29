@@ -622,7 +622,7 @@ internal fun lnCore(v: LongArray, s: LongArray) {
  * |ln(1 + d * 10^q)| or, when neg, |ln(1 - d * 10^q)|, as m / 2^(the return value), for d *
  * 10^q below 2^-16. The error is below 2^-187 of it (the C's lnNear1).
  */
-internal fun lnNear1(dLo: Long, dHi: Long, q: Int, neg: Boolean, m: LongArray): Int {
+internal fun lnNear1(m: LongArray, dLo: Long, dHi: Long, q: Int, neg: Boolean): Int {
     val p = LongArray(7)
     val sh = ofDecimal_u64Array(p, dLo, dHi, q)
     var top = 6

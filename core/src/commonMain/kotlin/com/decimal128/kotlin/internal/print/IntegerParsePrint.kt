@@ -31,14 +31,14 @@ private val M_U64_DIV_1E8 = 0xABCC77118461CEFDuL.toLong()
 private const val S_U64_DIV_1E8_HI = 26
 private const val DIVISOR_1E8 = 100_000_000L
 
-internal fun uIntToASCII(digitPrintCount: Int, u: Int, ascii: AsciiBuffer, off: Int) {
+internal fun uIntToASCII(ascii: AsciiBuffer, off: Int, digitPrintCount: Int, u: Int) {
     verify("") { u >= 0 }
-    u64ToASCII(digitPrintCount, u.toLong(), ascii, off)
+    u64ToASCII(ascii, off, digitPrintCount, u.toLong())
 }
 
 // Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 // starting at `off`. Returns `digitPrintCount`.
-internal fun u64ToASCII(digitPrintCount: Int, value: Long, ascii: AsciiBuffer, off: Int) {
+internal fun u64ToASCII(ascii: AsciiBuffer, off: Int, digitPrintCount: Int, value: Long) {
     var digitsRemaining = digitPrintCount
     var ich = off + digitsRemaining
     var t = value
@@ -46,12 +46,12 @@ internal fun u64ToASCII(digitPrintCount: Int, value: Long, ascii: AsciiBuffer, o
         val q = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E8), S_U64_DIV_1E8_HI)
         val r = t - (q * DIVISOR_1E8)
         t = q
-        render8DigitsBeforeIndex(r, ascii, ich)
+        render8DigitsBeforeIndex(ascii, ich, r)
         ich -= 8
         digitsRemaining -= 8
     }
     if (digitsRemaining > 0) {
-        renderTailDigitsBeforeIndex(digitsRemaining, t, ascii, ich)
+        renderTailDigitsBeforeIndex(ascii, ich, digitsRemaining, t)
     }
 }
 
@@ -78,7 +78,7 @@ internal fun u128ToASCII(digitPrintCount: Int, value: U128, ascii: AsciiBuffer, 
 
         lo = (q1 shl 32) + q0
         hi = q2
-        render8DigitsBeforeIndex(r0, ascii, ich)
+        render8DigitsBeforeIndex(ascii, ich, r0)
         ich -= 8
         remainingDigitCount -= 8
     }
@@ -86,16 +86,16 @@ internal fun u128ToASCII(digitPrintCount: Int, value: U128, ascii: AsciiBuffer, 
         val q = ushr_64_64(umulHi_64_64x64(lo, M_U64_DIV_1E8), S_U64_DIV_1E8_HI)
         val r = lo - (q * DIVISOR_1E8)
         lo = q
-        render8DigitsBeforeIndex(r, ascii, ich)
+        render8DigitsBeforeIndex(ascii, ich, r)
         ich -= 8
         remainingDigitCount -= 8
     }
     if (remainingDigitCount > 0) {
-        renderTailDigitsBeforeIndex(remainingDigitCount, lo, ascii, ich)
+        renderTailDigitsBeforeIndex(ascii, ich, remainingDigitCount, lo)
     }
 }
 
-private fun render8DigitsBeforeIndex(dw: Long, ascii: AsciiBuffer, offMaxx: Int) {
+private fun render8DigitsBeforeIndex(ascii: AsciiBuffer, offMaxx: Int, dw: Long) {
     val abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI)
     val efgh = dw - (abcd * 10000)
 
@@ -128,7 +128,7 @@ private fun render8DigitsBeforeIndex(dw: Long, ascii: AsciiBuffer, offMaxx: Int)
     ascii.set((offMaxx - 1) and ASCII_BCE, h.toInt() + zero)
 }
 
-internal fun renderTailDigitsBeforeIndex(renderDigitCount: Int, value: Long, ascii: AsciiBuffer, offMaxx: Int) {
+internal fun renderTailDigitsBeforeIndex(ascii: AsciiBuffer, offMaxx: Int, renderDigitCount: Int, value: Long) {
     var t = value
     var remainingDigitCount = renderDigitCount
     var ib = offMaxx

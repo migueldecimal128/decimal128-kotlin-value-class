@@ -98,7 +98,7 @@ internal fun d128_powFixedPoint(x: Decimal128, y: Decimal128, rounding: Int, ctx
     val dBelow = if (dHi != u16Hi) unsignedLT(dHi, u16Hi) else unsignedLT(dLo, u16Lo)
     if (dBelow) {
         lneg = !cAboveUnit // c < unit (c == unit is d == 0, taken above)
-        shift = lnNear1(dLo, dHi, q, lneg, m)
+        shift = lnNear1(m, dLo, dHi, q, lneg)
     } else {
         val e = (if (cHi != 0L) 64 + (64 - cHi.countLeadingZeroBits()) else (64 - cLo.countLeadingZeroBits())) - 1
         // cf = c << (128 - e), 0 when e is 0

@@ -51,7 +51,7 @@ private fun roundValue(v: Base2Float, window: Int, neg: Boolean, rounding: Int, 
 }
 
 /** s = ln v, for v at least 1: 192 fraction bits and a whole word. */
-private fun lnOfValue(v: Base2Float, s: LongArray) {
+private fun lnOfValue(s: LongArray, v: Base2Float) {
     // v = 2^(e - 1) (1 + f), f being the 192 bits after the first
     val f = longArrayOf(
         (v.w[1] shl 1) or (v.w[0] ushr 63), (v.w[2] shl 1) or (v.w[1] ushr 63), (v.w[3] shl 1) or (v.w[2] ushr 63),
@@ -65,7 +65,7 @@ private fun lnOfValue(v: Base2Float, s: LongArray) {
  * s = ln 2|x| for |x| = c 10^q at least 10^30, which is asinh |x| and acosh |x| but for
  * 1/(4x^2), below 2^-199.
  */
-private fun lnOfTwice(cLo: Long, cHi: Long, q: Int, s: LongArray) {
+private fun lnOfTwice(s: LongArray, cLo: Long, cHi: Long, q: Int) {
     val e = (if (cHi != 0L) 64 + bitLen_u64(cHi) else bitLen_u64(cLo)) - 1
     // cf = c << (128 - e), 0 when e is 0: c = 2^e (1 + v)
     var cfLo = 0L
@@ -244,7 +244,7 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
     val sci = q + digitLen_u128(cLo, cHi) - 1
     val s = LongArray(4)
     if (sci >= 30) { // asinh or acosh: ln 2|x|
-        lnOfTwice(cLo, cHi, q, s)
+        lnOfTwice(s, cLo, cHi, q)
         return roundLogarithm(s, false, neg, rounding, ctxnull)
     }
     val x = decimalValue(cLo, cHi, q)
@@ -253,7 +253,7 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
         return nearZero(fn, neg, x, rounding, ctxnull)
     }
     if (fn == HYPERBOLIC_FUNCTION_ASINH) {
-        lnOfValue(W4.add(x, W4.sqrt(W4.add(W4.sqr(x), one))), s) // ln(|x| + sqrt(x^2 + 1))
+        lnOfValue(s, W4.add(x, W4.sqrt(W4.add(W4.sqr(x), one)))) // ln(|x| + sqrt(x^2 + 1))
         return roundLogarithm(s, false, neg, rounding, ctxnull)
     }
     // |x - 1|, exactly when q is from -34 to 0
@@ -275,10 +275,10 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
         return roundValue(W4.scale(W4.mul(y, asinhOverX(half)), 1), 130, false, rounding, ctxnull)
     }
     if (fn == HYPERBOLIC_FUNCTION_ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
-        lnOfValue(W4.add(one, W4.add(less, W4.sqrt(W4.mul(less, W4.add(less, W4.of(2)))))), s)
+        lnOfValue(s, W4.add(one, W4.add(less, W4.sqrt(W4.mul(less, W4.add(less, W4.of(2)))))))
         return roundLogarithm(s, false, false, rounding, ctxnull)
     }
-    lnOfValue(W4.div(W4.add(one, x), less), s) // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    lnOfValue(s, W4.div(W4.add(one, x), less)) // atanh: ln((1 + |x|) / (1 - |x|)) / 2
     return roundLogarithm(s, true, neg, rounding, ctxnull)
 }
 

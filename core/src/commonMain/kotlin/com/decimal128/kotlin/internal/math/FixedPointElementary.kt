@@ -532,7 +532,7 @@ private fun logNear1(
     base: Int, dLo: Long, dHi: Long, q: Int, neg: Boolean, rounding: Int, ctxnull: Context?,
 ): Decimal128? {
     val m = LongArray(4)
-    var shift = lnNear1(dLo, dHi, q, neg, m)
+    var shift = lnNear1(m, dLo, dHi, q, neg)
     val guess = q + digitLen_u128(dLo, dHi) - 1
     if (base == FIXED_POINT_BASE_2) {
         divideByLn2(m)

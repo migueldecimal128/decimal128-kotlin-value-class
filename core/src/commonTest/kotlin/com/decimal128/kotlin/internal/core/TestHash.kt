@@ -140,6 +140,28 @@ class TestHash {
         }
     }
 
+    // d128_hash64 agrees with isEqual: cohort members, both zeros and every NaN hash
+    // alike; a few values that differ hash apart.
+    @Test
+    fun hash64AgreesWithEquality() {
+        val groups = listOf(
+            listOf("1", "1.00", "100E-2"),
+            listOf("0", "-0", "0E+10"),
+            listOf("NaN", "-NaN", "sNaN", "NaN123"),
+            listOf("5E6144", "50E6143", "5000000000000000000000000000000000E6111"),
+        )
+        for (g in groups) {
+            val h0 = d128_hash64(d(g[0]))
+            for (text in g.drop(1)) {
+                assertEquals(h0, d128_hash64(d(text)), "hash64($text) != hash64(${g[0]})")
+            }
+        }
+        val pairs = listOf("1" to "-1", "1" to "10", "Inf" to "-Inf", "0" to "1E-6176")
+        for ((a, b) in pairs) {
+            assertTrue(d128_hash64(d(a)) != d128_hash64(d(b)), "$a and $b hash alike")
+        }
+    }
+
     // equals is key equality: reflexive even for NaN, so a hash set finds a NaN
     // again, while isEqual keeps IEEE semantics.
     @Test

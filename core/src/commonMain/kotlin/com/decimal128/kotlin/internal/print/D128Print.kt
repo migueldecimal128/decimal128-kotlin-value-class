@@ -172,10 +172,10 @@ private const val M_U64_DIV_1E4_LANE = 0x346DC5D63886594BL
 private const val M_U64_DIV_1E8_LANE = -0x543388EE7B9E3103L // 0xABCC77118461CEFD as a signed Long
 private const val U64_1E8 = 100000000L // 10^8
 
-// Writes the 8 bytes of `w` at b[i..i+7], low byte first. Platform actuals: one 8-byte
+// Writes the 8 bytes of `lane` at b[at..i+7], low byte first. Platform actuals: one 8-byte
 // little-endian store on the JVM (byte-array view VarHandle) and Native (setLongAt);
 // eight byte stores on wasmJs.
-internal expect fun storeLane(b: ByteArray, i: Int, w: Long)
+internal expect fun storeLane(buffer: ByteArray, at: Int, lane: Long)
 
 // v < 1e8 -> its 8 decimal digits as one lane: v / 1e4 by multiply-high, then one
 // ASCII_4_DIGIT_TABLE entry for each half.
@@ -619,14 +619,14 @@ private fun toDecimalPointString(ascii: AsciiBuffer, sign: Boolean, qExp: Int, u
     return totalLen
 }
 
-// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to ascii[p..p+n-1]:
+// Writes the n digits (1 to 4) of an exponent magnitude e < 10^4 to ascii[at..p+n-1]:
 // one ASCII_4_DIGIT_TABLE entry, its leading zeros shifted out, in one 4-byte store. The
 // store's last 4 - n bytes land past the digits; every caller writes the exponent last,
 // at the end of the string, into the 64-byte AsciiBuffer (the longest string is 42
 // bytes), so they are inside it and never read.
-private fun renderExponentDigits(ascii: AsciiBuffer, p: Int, e: Int, n: Int) {
+private fun renderExponentDigits(ascii: AsciiBuffer, at: Int, e: Int, n: Int) {
     verify("") { e < 10000 && n >= 1 && n <= 4 }
-    storeFour(ascii.b, p, (ascii4Digits(e.toLong()) ushr (8 * (4 - n))).toInt())
+    storeFour(ascii.b, at, (ascii4Digits(e.toLong()) ushr (8 * (4 - n))).toInt())
 }
 
 private fun toExponentialString(ascii: AsciiBuffer, sign: Boolean, eExp: Int, u128: U128, digitLen: Int): Int {

@@ -27,9 +27,9 @@ private val ASCII_4_DIGIT_TABLE: IntArray = IntArray(ASCII_4_DIGIT_TABLE_BCE + 1
 internal fun ascii4Digits(n: Long): Long =
     ASCII_4_DIGIT_TABLE[n.toInt() and ASCII_4_DIGIT_TABLE_BCE].toLong()
 
-// Writes the four digits of n < 10^4 to b[i..i+3], the first at b[i], in one store.
-internal fun storeAscii4Digits(b: ByteArray, i: Int, n: Long) {
-    storeFour(b, i, ascii4Digits(n).toInt())
+// Writes the four digits of n < 10^4 to b[at..i+3], the first at b[at], in one store.
+internal fun storeAscii4Digits(ascii: ByteArray, at: Int, n: Long) {
+    storeFour(ascii, at, ascii4Digits(n).toInt())
 }
 
 // Writes the 4 bytes of `w` to b[i..i+3], low byte first. Platform actuals: one 4-byte

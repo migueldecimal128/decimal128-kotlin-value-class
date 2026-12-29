@@ -180,9 +180,9 @@ private fun sinVersSeries(s2: LongArray): Array<LongArray> {
  *   vers(A + s) = vers A + vers s - vers A vers s + sin A sin s
  * Every term is in [0, 1), and the sums are too; Fixed192 arithmetic wraps, so the order is free.
  */
-private fun rotate(sa: LongArray, va: LongArray, sn: LongArray, vs: LongArray): Array<LongArray> {
-    val s = add(sub(sa, mul(sa, vs)), sub(sn, mul(va, sn)))
-    val v = add(sub(add(va, vs), mul(va, vs)), mul(sa, sn))
+private fun rotate(sinA: LongArray, versA: LongArray, sn: LongArray, vs: LongArray): Array<LongArray> {
+    val s = add(sub(sinA, mul(sinA, vs)), sub(sn, mul(versA, sn)))
+    val v = add(sub(add(versA, vs), mul(versA, vs)), mul(sinA, sn))
     return arrayOf(s, v)
 }
 

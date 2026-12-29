@@ -8,8 +8,8 @@ import kotlin.experimental.ExperimentalNativeApi
 // Native actual: one 8-byte store in host byte order (every Kotlin/Native target this
 // library builds for is little-endian).
 @OptIn(ExperimentalNativeApi::class)
-internal actual fun storeLane(b: ByteArray, i: Int, w: Long) {
-    b.setLongAt(i, w)
+internal actual fun storeLane(buffer: ByteArray, at: Int, lane: Long) {
+    buffer.setLongAt(at, lane)
 }
 
 // Native actual: one 4-byte store in host byte order (little-endian on every target).

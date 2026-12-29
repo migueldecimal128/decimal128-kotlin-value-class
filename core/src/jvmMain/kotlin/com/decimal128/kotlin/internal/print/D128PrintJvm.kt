@@ -10,8 +10,8 @@ import java.nio.ByteOrder
 private val LONG_LE: VarHandle = MethodHandles.byteArrayViewVarHandle(LongArray::class.java, ByteOrder.LITTLE_ENDIAN)
 
 // JVM actual: one 8-byte little-endian store through a byte-array view VarHandle.
-internal actual fun storeLane(b: ByteArray, i: Int, w: Long) {
-    LONG_LE.set(b, i, w)
+internal actual fun storeLane(buffer: ByteArray, at: Int, lane: Long) {
+    LONG_LE.set(buffer, at, lane)
 }
 
 private val INT_LE: VarHandle = MethodHandles.byteArrayViewVarHandle(IntArray::class.java, ByteOrder.LITTLE_ENDIAN)

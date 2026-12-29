@@ -4,15 +4,15 @@
 package com.decimal128.kotlin.internal.print
 
 // wasmJs actual: eight byte stores, low byte first.
-internal actual fun storeLane(b: ByteArray, i: Int, w: Long) {
-    b[i] = w.toByte()
-    b[i + 1] = (w ushr 8).toByte()
-    b[i + 2] = (w ushr 16).toByte()
-    b[i + 3] = (w ushr 24).toByte()
-    b[i + 4] = (w ushr 32).toByte()
-    b[i + 5] = (w ushr 40).toByte()
-    b[i + 6] = (w ushr 48).toByte()
-    b[i + 7] = (w ushr 56).toByte()
+internal actual fun storeLane(buffer: ByteArray, at: Int, lane: Long) {
+    buffer[at] = lane.toByte()
+    buffer[at + 1] = (lane ushr 8).toByte()
+    buffer[at + 2] = (lane ushr 16).toByte()
+    buffer[at + 3] = (lane ushr 24).toByte()
+    buffer[at + 4] = (lane ushr 32).toByte()
+    buffer[at + 5] = (lane ushr 40).toByte()
+    buffer[at + 6] = (lane ushr 48).toByte()
+    buffer[at + 7] = (lane ushr 56).toByte()
 }
 
 // wasmJs actual: four byte stores, low byte first.

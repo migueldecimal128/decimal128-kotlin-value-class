@@ -1850,14 +1850,14 @@ private val NO_INTEGER_PART = IntegerPart(false, 0L, 0L, false)
  * integer; near reports that the fraction is within 2^guard units of x's last bit of 0 or
  * of 1. fits is false if the integer part does not fit or x has too few fraction bits.
  */
-private fun integerPartAndNearness(x: MultiWordFloat, guard: Int): IntegerPart {
+private fun integerPartAndNearness(x: MultiWordFloat, guardBits: Int): IntegerPart {
     val fracBits = -x.binaryExponent
-    if (x.wordCount == 0 || fracBits < guard + 2 || binaryExponentAbove(x) > 128) {
+    if (x.wordCount == 0 || fracBits < guardBits + 2 || binaryExponentAbove(x) > 128) {
         return NO_INTEGER_PART
     }
     var zeros = true
     var ones = true
-    var p = guard
+    var p = guardBits
     while (p < fracBits) {
         var w = wordAtBit(x, p)
         val k = fracBits - p

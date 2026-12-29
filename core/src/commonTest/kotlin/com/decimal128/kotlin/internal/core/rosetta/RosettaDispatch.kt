@@ -14,14 +14,15 @@ import com.decimal128.kotlin.internal.math.d128_expm1_ctx
 import com.decimal128.kotlin.internal.math.d128_exp10m1_ctx
 import com.decimal128.kotlin.internal.math.d128_exp2_ctx
 import com.decimal128.kotlin.internal.math.d128_exp2m1_ctx
-import com.decimal128.kotlin.internal.math.d128_hypot_ctx
 import com.decimal128.kotlin.internal.math.d128_log2_ctx
-import com.decimal128.kotlin.internal.math.d128_powr_ctx
 import com.decimal128.kotlin.internal.math.d128_rSqrt_ctx
+import com.decimal128.kotlin.internal.math.d128_hypot_ctx
+import com.decimal128.kotlin.internal.math.d128_powr_ctx
 import com.decimal128.kotlin.internal.math.d128_pow_ctx
 import com.decimal128.kotlin.internal.math.d128_pown_ctx
 import com.decimal128.kotlin.internal.math.d128_rootn_ctx
 import com.decimal128.kotlin.internal.print.d128_format
+import com.decimal128.kotlin.internal.print.d128_formatInto
 import com.decimal128.kotlin.internal.print.FORMAT_AUTO
 import com.decimal128.kotlin.internal.print.FORMAT_COEFFICIENT_QEXP
 import com.decimal128.kotlin.internal.print.FORMAT_INTEL_LIBBID
@@ -156,6 +157,17 @@ object RosettaDispatch {
             ResultValue.Str(observed),
             ResultValue.Str(tc.resultStr)
         )
+    }
+
+    // A format op: d128_format's text, after checking that d128_formatInto writes the same
+    // bytes (at a non-zero offset, 64 bytes of room). A mismatch prefixes INTO-MISMATCH:,
+    // which fails the case.
+    private fun fmtResult(tc: RosettaCase, x: Decimal128, style: Int): DispatchResult {
+        val s = d128_format(x, style)
+        val buf = ByteArray(3 + 64)
+        val end = d128_formatInto(buf, 3, x, style)
+        val into = buf.decodeToString(3, end)
+        return strResult(tc, if (into == s) s else "INTO-MISMATCH:" + s)
     }
 
     // Parse a compare-op result column to a Comparison754 code. dectest spells it
@@ -430,11 +442,11 @@ object RosettaDispatch {
             }
 
             // → String formatting
-            CanonicalOp.d128_toString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_AUTO))
-            CanonicalOp.d128_toEngString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_ENGINEERING))
-            CanonicalOp.d128_toExpString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_EXPONENTIAL))
-            CanonicalOp.d128_toRawString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_COEFFICIENT_QEXP))
-            CanonicalOp.d128_toIntelLibbidString -> strResult(tc, d128_format(op(tc, ctx, 0), FORMAT_INTEL_LIBBID))
+            CanonicalOp.d128_toString -> fmtResult(tc, op(tc, ctx, 0), FORMAT_AUTO)
+            CanonicalOp.d128_toEngString -> fmtResult(tc, op(tc, ctx, 0), FORMAT_ENGINEERING)
+            CanonicalOp.d128_toExpString -> fmtResult(tc, op(tc, ctx, 0), FORMAT_EXPONENTIAL)
+            CanonicalOp.d128_toRawString -> fmtResult(tc, op(tc, ctx, 0), FORMAT_COEFFICIENT_QEXP)
+            CanonicalOp.d128_toIntelLibbidString -> fmtResult(tc, op(tc, ctx, 0), FORMAT_INTEL_LIBBID)
 
             // sameQuantum → Bool
             CanonicalOp.d128_sameQuantum -> boolResult(tc, d128_isSameQuantum(op(tc, ctx, 0), op(tc, ctx, 1)))

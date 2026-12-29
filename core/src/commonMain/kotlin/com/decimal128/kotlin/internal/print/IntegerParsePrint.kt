@@ -21,10 +21,6 @@ import com.decimal128.kotlin.internal.primitive.U128
 internal const val ASCII_BCE = 0x3F
 
 // Magic constants for division by powers of 10 (unsigned bit patterns).
-private const val M_U32_DIV_1E1 = 0xCCCCCCCDL
-private const val S_U32_DIV_1E1 = 35
-private const val M_U32_DIV_1E2 = 0x51EB851FL
-private const val S_U32_DIV_1E2 = 37
 private const val M_U64_DIV_1E4 = 0x346DC5D63886594BL
 private const val S_U64_DIV_1E4_HI = 11
 private val M_U64_DIV_1E8 = 0xABCC77118461CEFDuL.toLong()
@@ -57,7 +53,7 @@ internal fun u64ToASCII(ascii: AsciiBuffer, off: Int, digitPrintCount: Int, valu
 
 // Render the low `digitPrintCount` decimal digits of `value` into `ascii`
 // starting at `off`. Returns `digitPrintCount`.
-internal fun u128ToASCII(digitPrintCount: Int, value: U128, ascii: AsciiBuffer, off: Int) {
+internal fun renderU128(ascii: AsciiBuffer, off: Int, digitPrintCount: Int, value: U128) {
     var hi = value.dw1
     var lo = value.dw0
     var ich = off + digitPrintCount
@@ -95,37 +91,13 @@ internal fun u128ToASCII(digitPrintCount: Int, value: U128, ascii: AsciiBuffer, 
     }
 }
 
+// Writes the 8 digits of dw < 1e8 to ascii[offMaxx - 8 .. offMaxx - 1]: two
+// storeAscii4Digits stores.
 private fun render8DigitsBeforeIndex(ascii: AsciiBuffer, offMaxx: Int, dw: Long) {
     val abcd = ushr_64_64(umulHi_64_64x64(dw, M_U64_DIV_1E4), S_U64_DIV_1E4_HI)
     val efgh = dw - (abcd * 10000)
-
-    val ab = ushr_64_64(abcd * M_U32_DIV_1E2, S_U32_DIV_1E2)
-    val cd = abcd - (ab * 100)
-
-    val ef = ushr_64_64(efgh * M_U32_DIV_1E2, S_U32_DIV_1E2)
-    val gh = efgh - (ef * 100)
-
-    val a = ushr_64_64(ab * M_U32_DIV_1E1, S_U32_DIV_1E1)
-    val b = ab - (a * 10)
-
-    val c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1)
-    val d = cd - (c * 10)
-
-    val e = ushr_64_64(ef * M_U32_DIV_1E1, S_U32_DIV_1E1)
-    val f = ef - (e * 10)
-
-    val g = ushr_64_64(gh * M_U32_DIV_1E1, S_U32_DIV_1E1)
-    val h = gh - (g * 10)
-
-    val zero = ascii_0
-    ascii.set((offMaxx - 8) and ASCII_BCE, a.toInt() + zero)
-    ascii.set((offMaxx - 7) and ASCII_BCE, b.toInt() + zero)
-    ascii.set((offMaxx - 6) and ASCII_BCE, c.toInt() + zero)
-    ascii.set((offMaxx - 5) and ASCII_BCE, d.toInt() + zero)
-    ascii.set((offMaxx - 4) and ASCII_BCE, e.toInt() + zero)
-    ascii.set((offMaxx - 3) and ASCII_BCE, f.toInt() + zero)
-    ascii.set((offMaxx - 2) and ASCII_BCE, g.toInt() + zero)
-    ascii.set((offMaxx - 1) and ASCII_BCE, h.toInt() + zero)
+    storeAscii4Digits(ascii.b, offMaxx - 8, abcd)
+    storeAscii4Digits(ascii.b, offMaxx - 4, efgh)
 }
 
 internal fun renderTailDigitsBeforeIndex(ascii: AsciiBuffer, offMaxx: Int, renderDigitCount: Int, value: Long) {
@@ -138,16 +110,7 @@ internal fun renderTailDigitsBeforeIndex(ascii: AsciiBuffer, offMaxx: Int, rende
         val t0 = ushr_64_64(umulHi_64_64x64(t, M_U64_DIV_1E4), S_U64_DIV_1E4_HI)
         val abcd = t - (t0 * 10000)
         t = t0
-        val ab = ushr_64_64(abcd * M_U32_DIV_1E2, S_U32_DIV_1E2)
-        val cd = abcd - (ab * 100)
-        val a = ushr_64_64(ab * M_U32_DIV_1E1, S_U32_DIV_1E1)
-        val b = ab - (a * 10)
-        val c = ushr_64_64(cd * M_U32_DIV_1E1, S_U32_DIV_1E1)
-        val d = cd - (c * 10)
-        ascii.set((ib - 4) and ASCII_BCE, a.toInt() + zero)
-        ascii.set((ib - 3) and ASCII_BCE, b.toInt() + zero)
-        ascii.set((ib - 2) and ASCII_BCE, c.toInt() + zero)
-        ascii.set((ib - 1) and ASCII_BCE, d.toInt() + zero)
+        storeAscii4Digits(ascii.b, ib - 4, abcd)
         ib -= 4
         remainingDigitCount -= 4
     }

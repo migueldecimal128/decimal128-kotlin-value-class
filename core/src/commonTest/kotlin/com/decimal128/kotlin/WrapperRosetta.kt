@@ -323,15 +323,15 @@ object WrapperRosetta {
             val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             return Plan.DecRnd(ctx.pow(x, y), rnd.pow(x, y), true)
         }
-        if (op == CanonicalOp.d128_powr_ctx) {
-            val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
-            val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
-            return Plan.DecRnd(ctx.powr(x, y), rnd.powr(x, y), true)
-        }
         if (op == CanonicalOp.d128_hypot_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
             return Plan.DecRnd(ctx.hypot(x, y), rnd.hypot(x, y), true)
+        }
+        if (op == CanonicalOp.d128_powr_ctx) {
+            val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
+            val y = decode(opAt(tc, 1), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
+            return Plan.DecRnd(ctx.powr(x, y), rnd.powr(x, y), true)
         }
         if (op == CanonicalOp.d128_rootn_ctx) {
             val x = decode(opAt(tc, 0), pctx(tc, ctx)) ?: return Plan.Skip("operand-form")
@@ -675,6 +675,7 @@ object WrapperRosetta {
         }
 
         val expected = stripQuotes(tc.resultStr)
+        val shown = if (isFormatOp(tc.canonicalOp)) formatIntoChecked(actual, style) else actual.string(style)
 
         val valueOK: Boolean
         if (expected.startsWith("#") || expected.startsWith("[")) {
@@ -694,7 +695,7 @@ object WrapperRosetta {
             valueOK = actual.isNaN() && !actual.isSignalingNaN
         } else if (expected == "S") {
             valueOK = actual.isSignalingNaN
-        } else if (actual.string(style) == expected) {
+        } else if (shown == expected) {
             valueOK = true
         } else if (isFormatOp(tc.canonicalOp)) {
             valueOK = false
@@ -707,7 +708,32 @@ object WrapperRosetta {
         }
 
         val flagsOK = !checkFlags || flagsMatch(tc, ctx)
-        record(valueOK, flagsOK, tc, ctx, out, "value", actual.string(style), expected)
+        record(valueOK, flagsOK, tc, ctx, out, "value", shown, expected)
+    }
+
+    /** `x.string(style)`, after checking that `formatInto` writes the same text: with 64
+     *  bytes of room (in place), with exactly the text's length (the scratch-and-copy
+     *  branch), and with one byte too few (throws, buffer unchanged). Any difference
+     *  returns the text prefixed with `INTO-MISMATCH:`, which fails the case. */
+    private fun formatIntoChecked(x: Decimal128, style: DecimalStyle): String {
+        val s = x.string(style)
+        val len = s.encodeToByteArray().size
+        val wide = ByteArray(5 + 64)
+        val wideEnd = x.formatInto(style, wide, 5)
+        var ok = wide.decodeToString(5, wideEnd) == s
+        val exact = ByteArray(2 + len) { 0x7F }
+        val exactEnd = x.formatInto(style, exact, 2)
+        ok = ok && exactEnd == 2 + len && exact[0] == 0x7F.toByte() && exact[1] == 0x7F.toByte() &&
+            exact.decodeToString(2, exactEnd) == s
+        val short = ByteArray(2 + len - 1) { 0x7F }
+        var threw = false
+        try {
+            x.formatInto(style, short, 2)
+        } catch (e: IndexOutOfBoundsException) {
+            threw = true
+        }
+        ok = ok && threw && short.all { it == 0x7F.toByte() }
+        return if (ok) s else "INTO-MISMATCH:" + s
     }
 
     private fun compareCmp(

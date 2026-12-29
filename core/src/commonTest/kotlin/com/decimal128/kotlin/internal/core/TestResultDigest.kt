@@ -19,10 +19,10 @@ import com.decimal128.kotlin.internal.math.d128_exp10_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp10m1_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp2_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp2m1_rnd_ctxnull
-import com.decimal128.kotlin.internal.math.d128_hypot_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_log2_rnd_ctxnull
-import com.decimal128.kotlin.internal.math.d128_powr_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_rSqrt_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_powr_rnd_ctxnull
+import com.decimal128.kotlin.internal.math.d128_hypot_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_exp_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_expm1_rnd_ctxnull
 import com.decimal128.kotlin.internal.math.d128_log_rnd_ctxnull

@@ -63,8 +63,7 @@ internal fun d128_logB_ctxnull(x: Decimal128, ctxnull: Context?): Decimal128 {
 // underflow and inexact signaled as scaleB signals them. A zero n gives +0,
 // never -0.
 internal fun d128_fromInt64QExp_ctxnull(n: Long, qExp: Int, ctxnull: Context?): Decimal128 {
-    // Two's-complement negation of the bits, read as unsigned, so Long.MIN_VALUE
-    // gives the magnitude 2^63.
+    // Two's-complement wraparound, so Long.MIN_VALUE gives the unsigned magnitude 2^63.
     val mask = n shr 63
     val magnitude = (n xor mask) - mask
     val signBit = mask and (1L shl 49)
@@ -180,28 +179,7 @@ internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: I
         val c = x.ubdLo64
         val hi = (qTarget.toLong() shl 50) or (x.ubdHi64 and (1L shl 49))
         if (delta < 0) {
-            val k = -delta
-            val d = pow10_128_dw0(k)
-            var q = umulHi_64_64x64(c ushr k, recip5_64_m(k)) ushr recip5_64_s(k)
-            val r = c - q * d
-            val half = d ushr 1
-            val sign = d128_signFlag(x)
-            val up = when (rounding) {
-                ROUND_TIES_TO_EVEN -> unsignedLT(half, r) || (r == half && (q and 1L) != 0L)
-                ROUND_TIES_TO_AWAY -> !unsignedLT(r, half) && r != 0L
-                ROUND_TOWARD_ZERO -> false
-                ROUND_TOWARD_POSITIVE -> r != 0L && !sign
-                ROUND_TOWARD_NEGATIVE -> r != 0L && sign
-                ROUND_AWAY_FROM_ZERO -> r != 0L
-                else -> return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
-            }
-            if (up) {
-                q++ // q <= (2^64 - 1) / 10 + 1: no carry out of the word
-            }
-            if (r != 0L && ctxnull != null) {
-                ctxnull.flags.set(EXC754_INEXACT)
-            }
-            return Decimal128(q, hi)
+            return quantizeWordCoarser_ctxnull(x, y, c, hi, -delta, rounding, ctxnull)
         }
         val p = pow10_128_dw0(delta)
         val ph = umulHi_64_64x64(c, p)
@@ -210,6 +188,37 @@ internal fun d128_quantize_rnd_ctxnull(x: Decimal128, y: Decimal128, rounding: I
         }
     }
     return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+}
+
+// The one-word entry's coarser quantum, out of the entry's body so that both stay
+// under the JVM's inlining limit (FreqInlineSize, 325 bytecode bytes): c divided by
+// 10^k, 1 <= k <= 19, with c ushr k times the reciprocal of 5^k, rounded in the
+// direction, packed over hi (y's exponent and x's sign), inexact set when digits are
+// dropped. Round05Up goes to the slow function.
+private fun quantizeWordCoarser_ctxnull(
+    x: Decimal128, y: Decimal128, c: Long, hi: Long, k: Int, rounding: Int, ctxnull: Context?,
+): Decimal128 {
+    val d = pow10_128_dw0(k)
+    var q = umulHi_64_64x64(c ushr k, recip5_64_m(k)) ushr recip5_64_s(k)
+    val r = c - q * d
+    val half = d ushr 1
+    val sign = (hi and (1L shl 49)) != 0L
+    val up = when (rounding) {
+        ROUND_TIES_TO_EVEN -> unsignedLT(half, r) || (r == half && (q and 1L) != 0L)
+        ROUND_TIES_TO_AWAY -> !unsignedLT(r, half) && r != 0L
+        ROUND_TOWARD_ZERO -> false
+        ROUND_TOWARD_POSITIVE -> r != 0L && !sign
+        ROUND_TOWARD_NEGATIVE -> r != 0L && sign
+        ROUND_AWAY_FROM_ZERO -> r != 0L
+        else -> return d128_quantize_slow_rnd_ctxnull(x, y, rounding, ctxnull)
+    }
+    if (up) {
+        q++ // q <= (2^64 - 1) / 10 + 1: no carry out of the word
+    }
+    if (r != 0L && ctxnull != null) {
+        ctxnull.flags.set(EXC754_INEXACT)
+    }
+    return Decimal128(q, hi)
 }
 
 // quantize(x, y): x rescaled to the quantum (encoded exponent) of y, keeping
@@ -275,70 +284,6 @@ internal fun d128_quantize_general_rnd_ctxnull(x: Decimal128, y: Decimal128, rou
     val qr = div_128_pow10_checked_q128res(coeff, -delta)
     val reduced = fromLoHi_128_64x64(qr.quotDw0, qr.quotDw1)
     return finalize_128_ctxnull(sign, qTarget, reduced, qr.residue, rounding, ctxnull)
-}
-
-// quantize(x, y) for a finite x and a finite y whose exponent qTarget is d
-// places above x's, 1 <= d <= 34, in any direction but round-05up and
-// unnecessary: the coefficient loses its d lowest digits, rounded in the
-// direction, and the result takes y's exponent and x's sign. The quotient is
-// below 10^33, so the rounded coefficient is below 10^34, and qTarget is a
-// valid operand's exponent, so nothing overflows or underflows: no digit count
-// and no finalize. A zero x gives the zero of x's sign at qTarget, as the
-// general body does. The remainder is exact, so half of 10^d (10^d is even)
-// decides the nearest directions with one comparison. Inexact is signaled on
-// ctxnull when the discarded digits are not zero.
-private fun quantizeCoarser_ctxnull(x: Decimal128, qTarget: Int, d: Int, rounding: Int, ctxnull: Context?): Decimal128 {
-    val sign = d128_signFlag(x)
-    val c0 = x.ubdLo64
-    val c1 = d128_hi49(x)
-    var q0: Long
-    var q1 = 0L
-    var r0: Long
-    var r1 = 0L
-    val h0: Long
-    val h1: Long
-    if (c1 == 0L && d <= 19) {
-        // One word: the entry's reciprocal multiply (c0 ushr d times the
-        // reciprocal of 5^d), exact for every word up to 2^64 - 1.
-        val p = pow10_128_dw0(d)
-        q0 = umulHi_64_64x64(c0 ushr d, recip5_64_m(d)) ushr recip5_64_s(d)
-        r0 = c0 - q0 * p
-        h0 = p ushr 1
-        h1 = 0L
-    } else {
-        var t0 = 0L
-        var t1 = 0L
-        var t2 = 0L
-        var t3 = 0L
-        divPow10Recip_128(c0, c1, d) { a0, a1, b0, b1 -> t0 = a0; t1 = a1; t2 = b0; t3 = b1 }
-        q0 = t0
-        q1 = t1
-        r0 = t2
-        r1 = t3
-        val p0 = pow10_128_dw0(d)
-        val p1 = pow10_128_dw1(d)
-        h0 = (p0 ushr 1) or (p1 shl 63)
-        h1 = p1 ushr 1
-    }
-    val nonzero = (r0 or r1) != 0L
-    val above = unsignedLT(h1, r1) || (r1 == h1 && unsignedLT(h0, r0))
-    val half = r1 == h1 && r0 == h0
-    val up = when (rounding) {
-        ROUND_TIES_TO_EVEN -> above || (half && (q0 and 1L) != 0L)
-        ROUND_TIES_TO_AWAY -> above || half
-        ROUND_TOWARD_ZERO -> false
-        ROUND_TOWARD_POSITIVE -> nonzero && !sign
-        ROUND_TOWARD_NEGATIVE -> nonzero && sign
-        else -> nonzero // ROUND_AWAY_FROM_ZERO
-    }
-    val upBit = if (up) 1L else 0L
-    q0 += upBit
-    q1 += carryBitOf(q0, upBit)
-    val z = Decimal128(q0, (qTarget.toLong() shl 50) or (x.ubdHi64 and (1L shl 49)) or q1)
-    if (nonzero && ctxnull != null) {
-        return ctxSignalInexact_ctxnull(ctxnull, z)
-    }
-    return z
 }
 
 // q = floor(c / 10^k) and r = c mod 10^k, exactly, for a 128-bit c (words c0
@@ -414,6 +359,70 @@ internal inline fun divPow10Recip_128(c0: Long, c1: Long, k: Int, result: (q0: L
         rh = 0L
     }
     result(q0, q1, rl, rh)
+}
+
+// quantize(x, y) for a finite x and a finite y whose exponent qTarget is d
+// places above x's, 1 <= d <= 34, in any direction but round-05up and
+// unnecessary: the coefficient loses its d lowest digits, rounded in the
+// direction, and the result takes y's exponent and x's sign. The quotient is
+// below 10^33, so the rounded coefficient is below 10^34, and qTarget is a
+// valid operand's exponent, so nothing overflows or underflows: no digit count
+// and no finalize. A zero x gives the zero of x's sign at qTarget, as the
+// general body does. The remainder is exact, so half of 10^d (10^d is even)
+// decides the nearest directions with one comparison. Inexact is signaled on
+// ctxnull when the discarded digits are not zero.
+private fun quantizeCoarser_ctxnull(x: Decimal128, qTarget: Int, d: Int, rounding: Int, ctxnull: Context?): Decimal128 {
+    val sign = d128_signFlag(x)
+    val c0 = x.ubdLo64
+    val c1 = d128_hi49(x)
+    var q0: Long
+    var q1 = 0L
+    var r0: Long
+    var r1 = 0L
+    val h0: Long
+    val h1: Long
+    if (c1 == 0L && d <= 19) {
+        // One word: the entry's reciprocal multiply (c0 ushr d times the
+        // reciprocal of 5^d), exact for every word up to 2^64 - 1.
+        val p = pow10_128_dw0(d)
+        q0 = umulHi_64_64x64(c0 ushr d, recip5_64_m(d)) ushr recip5_64_s(d)
+        r0 = c0 - q0 * p
+        h0 = p ushr 1
+        h1 = 0L
+    } else {
+        var t0 = 0L
+        var t1 = 0L
+        var t2 = 0L
+        var t3 = 0L
+        divPow10Recip_128(c0, c1, d) { a0, a1, b0, b1 -> t0 = a0; t1 = a1; t2 = b0; t3 = b1 }
+        q0 = t0
+        q1 = t1
+        r0 = t2
+        r1 = t3
+        val p0 = pow10_128_dw0(d)
+        val p1 = pow10_128_dw1(d)
+        h0 = (p0 ushr 1) or (p1 shl 63)
+        h1 = p1 ushr 1
+    }
+    val nonzero = (r0 or r1) != 0L
+    val above = unsignedLT(h1, r1) || (r1 == h1 && unsignedLT(h0, r0))
+    val half = r1 == h1 && r0 == h0
+    val up = when (rounding) {
+        ROUND_TIES_TO_EVEN -> above || (half && (q0 and 1L) != 0L)
+        ROUND_TIES_TO_AWAY -> above || half
+        ROUND_TOWARD_ZERO -> false
+        ROUND_TOWARD_POSITIVE -> nonzero && !sign
+        ROUND_TOWARD_NEGATIVE -> nonzero && sign
+        else -> nonzero // ROUND_AWAY_FROM_ZERO
+    }
+    val upBit = if (up) 1L else 0L
+    q0 += upBit
+    q1 += carryBitOf(q0, upBit)
+    val z = Decimal128(q0, (qTarget.toLong() shl 50) or (x.ubdHi64 and (1L shl 49)) or q1)
+    if (nonzero && ctxnull != null) {
+        return ctxSignalInexact_ctxnull(ctxnull, z)
+    }
+    return z
 }
 
 // RECIP10_128[2k], [2k+1]: the low and high words of floor((2^128 - 1) / 10^k),

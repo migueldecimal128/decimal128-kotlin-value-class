@@ -7,6 +7,11 @@ import com.decimal128.kotlin.Decimal128
 
 import com.decimal128.kotlin.internal.core.InvalidCause.CONVERT_NON_FINITE_TO_INTEGER
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
+import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
+import com.decimal128.kotlin.internal.primitive.recip5_64_m
+import com.decimal128.kotlin.internal.primitive.recip5_64_s
+import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
+import com.decimal128.kotlin.internal.primitive.unsignedLT
 import com.decimal128.kotlin.internal.primitive.RESIDUE_EXACT
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.cmp_int_128x128
@@ -153,6 +158,111 @@ internal fun d128_roundToIntegralSignalInexact(x: Decimal128, ctx: Context): Dec
 // Non-finite inputs and inputs that are already integral (`qExp >= 0`)
 // are returned unchanged.
 internal fun roundToIntegral128_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?, suppressInexact: Boolean): Decimal128 {
+    return roundToIntegralDirect(x, rounding, ctxnull, suppressInexact)
+        ?: roundToIntegralGeneral(x, rounding, ctxnull, suppressInexact)
+}
+
+// floor(2^128 / 10^k) for k in [20, 34]: one word. The padding (zero) is unused.
+private val RTI_RECIP10_WIDE = longArrayOf(
+    0x2f394219248446baL, 0x04b8ed0283a6d3dfL, 0x0078e480405d7b96L, 0x000c16d9a0095928L,
+    0x0001357c299a88eaL, 0x00001ef2d0f5da7dL, 0x00000318481895d9L, 0x0000004f3a68dbc8L,
+    0x00000007ec3daf94L, 0x00000000cad2f7f5L, 0x0000000014484bfeL, 0x0000000002073accL,
+    0x000000000033ec47L, 0x000000000005313aL, 0x00000000000084ecL, 0L,
+)
+
+private const val RTI_SIGN: Long = 1L shl 49
+
+// The direct path: a finite x with k = -qExp fraction digits is divided by 10^k once,
+// and the quotient rounded by comparing the remainder with half of 10^k. No digit
+// count and no general finalize: the result is at exponent 0 and below 10^33 + 1, so
+// it never overflows or needs a second rounding. A one-word coefficient with k <= 19
+// divides by the reciprocal multiply of the inline quantize (recip5_64); a two-word
+// one with k <= 34 by one word of floor(2^128 / 10^k) (k >= 20) or by
+// divRemPow10_recip128. Past those, the coefficient (below 2^64 or 10^34) is under
+// half of 10^k, so the quotient is 0 and only the directed roundings can make it 1.
+// An integral finite x is returned unchanged. Returns null for Round05Up, unnecessary
+// and the specials, which the general body takes.
+private fun roundToIntegralDirect(x: Decimal128, rounding: Int, ctxnull: Context?, suppressInexact: Boolean): Decimal128? {
+    if (!d128_isFinite(x)) {
+        return null
+    }
+    val qExp = d128_qExp(x)
+    if (qExp >= 0) {
+        return x
+    }
+    val k = -qExp
+    val sign = d128_signFlag(x)
+    val c0 = x.ubdLo64
+    val c1 = d128_hi49(x)
+    var q0 = 0L
+    var q1 = 0L
+    var above = false // the remainder above half of 10^k
+    var half = false // the remainder exactly half of 10^k
+    var nz = (c0 or c1) != 0L // the remainder is nonzero
+    if (c1 == 0L && k <= 19) {
+        val d = pow10_128_dw0(k)
+        q0 = umulHi_64_64x64(c0 ushr k, recip5_64_m(k)) ushr recip5_64_s(k)
+        val r = c0 - q0 * d
+        above = unsignedLT(d ushr 1, r)
+        half = r == (d ushr 1)
+        nz = r != 0L
+    } else if (c1 != 0L && k <= 34) {
+        val d0 = pow10_128_dw0(k)
+        val d1 = pow10_128_dw1(k)
+        var r0: Long
+        var r1: Long
+        if (k >= 20) {
+            // m = floor(2^128 / 10^k) is one word, the quotient below 2^128 / 10^20 <
+            // 2^62, and the estimate floor(c * m / 2^128) is the quotient or one less
+            // (c < 2^113, so c * (2^128 / 10^k - m) < 2^128): one correction.
+            val m = RTI_RECIP10_WIDE[(k - 20) and 15]
+            val h00 = umulHi_64_64x64(c0, m)
+            val l10 = c1 * m
+            val h10 = umulHi_64_64x64(c1, m)
+            q0 = h10 + carry(l10 + h00, l10)
+            val pl = q0 * d0
+            val ph = umulHi_64_64x64(q0, d0) + q0 * d1
+            r0 = c0 - pl
+            r1 = c1 - ph - borrow(c0, pl)
+            val ge = 1L xor borrow128(r0, r1, d0, d1) // 1 when the remainder reaches 10^k
+            q0 += ge
+            val s0 = d0 and -ge
+            r1 = r1 - (d1 and -ge) - borrow(r0, s0)
+            r0 = r0 - s0
+        } else {
+            val w = divRemPow10_recip128(c0, c1, k)
+            q0 = w.q0
+            q1 = w.q1
+            r0 = w.r0
+            r1 = w.r1
+        }
+        val h0 = (d0 ushr 1) or (d1 shl 63)
+        val h1 = d1 ushr 1
+        above = unsignedLT(h1, r1) || (r1 == h1 && unsignedLT(h0, r0))
+        half = r1 == h1 && r0 == h0
+        nz = (r0 or r1) != 0L
+    }
+    val up = when (rounding) {
+        ROUND_TIES_TO_EVEN -> above || (half && (q0 and 1L) != 0L)
+        ROUND_TIES_TO_AWAY -> above || half
+        ROUND_TOWARD_ZERO -> false
+        ROUND_TOWARD_POSITIVE -> nz && !sign
+        ROUND_TOWARD_NEGATIVE -> nz && sign
+        ROUND_AWAY_FROM_ZERO -> nz
+        else -> return null
+    }
+    val t = q0 + (if (up) 1L else 0L)
+    q1 += carry(t, q0)
+    q0 = t
+    if (nz && !suppressInexact && ctxnull != null) {
+        ctxnull.flags.set(EXC754_INEXACT)
+    }
+    return Decimal128(q0, (if (sign) RTI_SIGN else 0L) or q1)
+}
+
+// The rest: Round05Up, unnecessary and the specials (the direct path takes every
+// finite x in the other directions).
+private fun roundToIntegralGeneral(x: Decimal128, rounding: Int, ctxnull: Context?, suppressInexact: Boolean): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt). Both
         // need the inexact flag even when the caller suppresses it: round-05up to

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 plugins {
-    kotlin("multiplatform") version "2.5.20-dev-6958" apply false
-    kotlin("jvm") version "2.5.20-dev-6958" apply false
+    kotlin("multiplatform") version "2.5.20-dev-9361" apply false
+    kotlin("jvm") version "2.5.20-dev-9361" apply false
     id("com.vanniktech.maven.publish") version "0.37.0" apply false
 }
 

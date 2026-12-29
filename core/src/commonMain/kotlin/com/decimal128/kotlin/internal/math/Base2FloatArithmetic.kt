@@ -97,20 +97,6 @@ internal class Base2FloatArithmetic(val bn: Int) {
         return norm(q, bn + 2, a.e, a.neg)
     }
 
-    /** a / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide (the C's divPow10w). */
-    fun divPow10w(a: Base2Float, k: Int): Base2Float {
-        val q = LongArray(bn + 2)
-        val d = powerOfTen128Lo(k)
-        var r = 0L
-        for (i in bn + 1 downTo 0) {
-            val lo = if (i >= 2) a.w[i - 2] else 0L
-            val qi = udiv128Pow10(r, lo, k)
-            r = lo - qi * d
-            q[i] = qi
-        }
-        return norm(q, bn + 2, a.e, a.neg)
-    }
-
     fun negate(a: Base2Float): Base2Float {
         return Base2Float(a.w, a.e, !a.neg)
     }
@@ -198,6 +184,20 @@ internal class Base2FloatArithmetic(val bn: Int) {
 
     fun div(a: Base2Float, b: Base2Float): Base2Float {
         return mul(a, inv(b))
+    }
+
+    /** a / 10^k, k from 0 to 19: divw by 10^k with reciprocal multiplies, no divide (the C's divPow10w). */
+    fun divPow10w(a: Base2Float, k: Int): Base2Float {
+        val q = LongArray(bn + 2)
+        val d = powerOfTen128Lo(k)
+        var r = 0L
+        for (i in bn + 1 downTo 0) {
+            val lo = if (i >= 2) a.w[i - 2] else 0L
+            val qi = udiv128Pow10(r, lo, k)
+            r = lo - qi * d
+            q[i] = qi
+        }
+        return norm(q, bn + 2, a.e, a.neg)
     }
 
     /** a * 10^j */

@@ -712,40 +712,6 @@ private fun divideBySmallWord(hi: Long, lo: Long, d: Long): Long {
     return (qh shl 32) or udiv_64_64x64(t, d)
 }
 
-/**
- * divideFloatByPowerOfTen (the C's divideFloatByPowerOfTen) is divideFloatByWord(a, n, x,
- * 10^k), k from 0 to 19, with reciprocal multiplies in place of the divides: the same quotient
- * words.
- */
-private fun divideFloatByPowerOfTen(a: WordArena, n: Int, x: MultiWordFloat, k: Int): MultiWordFloat {
-    if (x.wordCount == 0) {
-        return MULTI_WORD_FLOAT_ZERO
-    }
-    val r = arenaTakeWords(a, n)
-    val ra = a.taken
-    val m = arenaCurrentMark(a)
-    val kw = maxOf(n - x.wordCount, 0) + 1
-    val lq = x.wordCount + kw
-    val q = arenaTakeWords(a, lq)
-    val qa = a.taken
-    val w = pow10_64(k)
-    var rem = 0L
-    for (i in x.wordCount - 1 downTo 0) {
-        val xi = x.word(i)
-        val qi = udiv128Pow10(rem, xi, k)
-        rem = remainderOfDivision(xi, qi, w)
-        qa[q + i + kw] = qi
-    }
-    for (i in kw - 1 downTo 0) {
-        val qi = udiv128Pow10(rem, 0L, k)
-        rem = remainderOfDivision(0L, qi, w)
-        qa[q + i] = qi
-    }
-    val z = normalizeIntoWords(ra, r, n, qa, q, lq, x.binaryExponent - 64 * kw, x.negative)
-    arenaReleaseToMark(a, m)
-    return z
-}
-
 /** divideFloatByWord is Go's mpDivWord. */
 private fun divideFloatByWord(a: WordArena, n: Int, x: MultiWordFloat, w: Long): MultiWordFloat {
     if (x.wordCount == 0) {
@@ -785,6 +751,40 @@ private fun divideFloatByWord(a: WordArena, n: Int, x: MultiWordFloat, w: Long):
         }
     }
     val z = normalizeIntoWords(ra, r, n, qa, q, lq, x.binaryExponent - 64 * k, x.negative)
+    arenaReleaseToMark(a, m)
+    return z
+}
+
+/**
+ * divideFloatByPowerOfTen (the C's divideFloatByPowerOfTen) is divideFloatByWord(a, n, x,
+ * 10^k), k from 0 to 19, with reciprocal multiplies in place of the divides: the same quotient
+ * words.
+ */
+private fun divideFloatByPowerOfTen(a: WordArena, n: Int, x: MultiWordFloat, k: Int): MultiWordFloat {
+    if (x.wordCount == 0) {
+        return MULTI_WORD_FLOAT_ZERO
+    }
+    val r = arenaTakeWords(a, n)
+    val ra = a.taken
+    val m = arenaCurrentMark(a)
+    val kw = maxOf(n - x.wordCount, 0) + 1
+    val lq = x.wordCount + kw
+    val q = arenaTakeWords(a, lq)
+    val qa = a.taken
+    val w = pow10_64(k)
+    var rem = 0L
+    for (i in x.wordCount - 1 downTo 0) {
+        val xi = x.word(i)
+        val qi = udiv128Pow10(rem, xi, k)
+        rem = remainderOfDivision(xi, qi, w)
+        qa[q + i + kw] = qi
+    }
+    for (i in kw - 1 downTo 0) {
+        val qi = udiv128Pow10(rem, 0L, k)
+        rem = remainderOfDivision(0L, qi, w)
+        qa[q + i] = qi
+    }
+    val z = normalizeIntoWords(ra, r, n, qa, q, lq, x.binaryExponent - 64 * kw, x.negative)
     arenaReleaseToMark(a, m)
     return z
 }

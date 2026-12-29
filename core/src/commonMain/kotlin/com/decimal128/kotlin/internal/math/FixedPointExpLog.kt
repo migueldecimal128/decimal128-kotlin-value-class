@@ -355,7 +355,7 @@ internal const val NO_EXPONENT: Long = Long.MIN_VALUE
  * returns k, or NO_EXPONENT (never in practice) when r is not below ln 10 as computed. o
  * has 256 fraction bits and an integer word; expCore overwrites it.
  */
-internal fun expCore(o: LongArray, neg: Boolean, y: LongArray): Long {
+internal fun expCore(y: LongArray, o: LongArray, neg: Boolean): Long {
     var whole = o[4]
     if (neg) { // x, rounded down
         whole = -whole - (if ((o[0] or o[1] or o[2] or o[3]) != 0L) 1L else 0L)
@@ -468,7 +468,7 @@ internal value class ExpFixedResult(val zLo: Long, val zHi: Long, val aboveHalf:
  */
 internal fun expFixed(o: LongArray, neg: Boolean, n: Int, less1: Boolean, window: Int): ExpFixedResult? {
     val y = LongArray(3)
-    val kk = expCore(o, neg, y)
+    val kk = expCore(y, o, neg)
     if (kk == NO_EXPONENT) {
         return null
     }

@@ -441,7 +441,7 @@ internal fun fixedPointExpMinusOne(x: Decimal128, base: Int, rounding: Int, ctxn
         return roundFixed(false, r.zLo, r.zHi, r.aboveHalf, r.e10, rounding, ctxnull)
     }
     val y = LongArray(3)
-    val kk = expCore(o, a.neg, y)
+    val kk = expCore(y, o, a.neg)
     if (kk == NO_EXPONENT) {
         return null
     }

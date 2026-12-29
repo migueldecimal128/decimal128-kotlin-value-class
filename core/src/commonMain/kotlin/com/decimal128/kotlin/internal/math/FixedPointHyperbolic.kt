@@ -193,7 +193,7 @@ private fun expBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundi
         }
         o[0] = o[0] shl 1
         val y = LongArray(3)
-        val k = expCore(o, false, y)
+        val k = expCore(y, o, false)
         if (k == NO_EXPONENT) {
             return null
         }
@@ -221,11 +221,11 @@ private fun expBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundi
     val o2 = o.copyOf()
     val y1 = LongArray(3)
     val y2 = LongArray(3)
-    val k1 = expCore(o, false, y1)
+    val k1 = expCore(y1, o, false)
     if (k1 == NO_EXPONENT) {
         return null
     }
-    val k2 = expCore(o2, true, y2)
+    val k2 = expCore(y2, o2, true)
     if (k2 == NO_EXPONENT) {
         return null
     }

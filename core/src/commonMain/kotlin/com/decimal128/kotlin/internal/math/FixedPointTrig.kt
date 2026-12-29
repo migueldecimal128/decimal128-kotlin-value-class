@@ -504,7 +504,7 @@ private fun atanSeries(r: LongArray, r2: LongArray, terms: Int): LongArray {
  * c 10^q, c = (cHi:cLo) nonzero and q from -80 to 76, as m 2^(e - 192), m's top bit set: within
  * 2^-189 of it. m into the given array; returns e (the C's decimalToBinary).
  */
-private fun decimalToBinary(cLo: Long, cHi: Long, q: Int, m: LongArray): Int {
+private fun decimalToBinary(m: LongArray, cLo: Long, cHi: Long, q: Int): Int {
     if (q < 0) { // c 10^q = p / 2^sh, p at least 2^255 (c at least 1, 10^q's words normalized)
         val p = LongArray(7)
         val sh = ofDecimal_u64Array(p, cLo, cHi, q)
@@ -642,8 +642,8 @@ internal fun fixedPointAngle(
 ): Decimal128? {
     val ym = LongArray(3)
     val xm = LongArray(3)
-    val ey = decimalToBinary(ycLo, ycHi, q, ym)
-    val ex = decimalToBinary(xcLo, xcHi, 0, xm)
+    val ey = decimalToBinary(ym, ycLo, ycHi, q)
+    val ex = decimalToBinary(xm, xcLo, xcHi, 0)
     return angleRound(pi, neg, left, ym, ey, xm, ex, e10, rounding, ctxnull)
 }
 
@@ -674,7 +674,7 @@ internal fun fixedPointArcSinCos(
     acos: Boolean, pi: Boolean, neg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?,
 ): Decimal128? {
     val am = LongArray(3)
-    val ea = decimalToBinary(cLo, cHi, q, am)
+    val ea = decimalToBinary(am, cLo, cHi, q)
     // 1 - a^2 = vm 2^(ev - 192)
     var vm: LongArray
     var ev: Int
@@ -683,9 +683,9 @@ internal fun fixedPointArcSinCos(
         val oneHi = powerOfTen128Hi(-q)
         val um = LongArray(3)
         val wm = LongArray(3)
-        val eu = decimalToBinary(oneLo - cLo, oneHi - cHi - (if (unsignedLT(oneLo, cLo)) 1L else 0L), q, um)
+        val eu = decimalToBinary(um, oneLo - cLo, oneHi - cHi - (if (unsignedLT(oneLo, cLo)) 1L else 0L), q)
         val sumLo = oneLo + cLo
-        val ew = decimalToBinary(sumLo, oneHi + cHi + (if (unsignedLT(sumLo, oneLo)) 1L else 0L), q, wm)
+        val ew = decimalToBinary(wm, sumLo, oneHi + cHi + (if (unsignedLT(sumLo, oneLo)) 1L else 0L), q)
         vm = mul(um, wm)
         ev = eu + ew
         if (!isTopBitSet(vm)) {

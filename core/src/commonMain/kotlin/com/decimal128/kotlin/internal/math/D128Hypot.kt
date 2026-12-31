@@ -22,11 +22,12 @@ import com.decimal128.kotlin.internal.core.d128_zero
 import com.decimal128.kotlin.internal.core.digitLen_u128
 import com.decimal128.kotlin.internal.core.finalize_128_ctxnull
 import com.decimal128.kotlin.internal.core.p10lo
-import com.decimal128.kotlin.internal.core.pow10w
 import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 import com.decimal128.kotlin.internal.primitive.RESIDUE_EXACT
 import com.decimal128.kotlin.internal.primitive.RESIDUE_LT_HALF
 import com.decimal128.kotlin.internal.primitive.U128
+import com.decimal128.kotlin.internal.primitive.mulPow10_128_128
+import com.decimal128.kotlin.internal.primitive.mulPow10_256_128
 import com.decimal128.kotlin.internal.primitive.udiv128Pow10
 import com.decimal128.kotlin.internal.primitive.unsignedLT
 import kotlin.math.sqrt
@@ -98,23 +99,11 @@ private fun hypotSpecial(x: Decimal128, y: Decimal128, ctxnull: Context?): Decim
     var paddedLo = c.dw0
     var paddedHi = c.dw1
     if (pad > 0) {
-        val t = LongArray(4)
-        timesPow10(t, paddedLo, paddedHi, pad)
-        paddedLo = t[0]
-        paddedHi = t[1]
+        val padded = mulPow10_128_128(paddedLo, paddedHi, pad)
+        paddedLo = padded.dw0
+        paddedHi = padded.dw1
     }
     return Decimal128(false, q - pad, U128(paddedLo, paddedHi))
-}
-
-// r = (cHi:cLo) * 10^k, below 2^256 (the C's timesPow10).
-private fun timesPow10(r: LongArray, cLo: Long, cHi: Long, k: Int) {
-    val t = longArrayOf(pow10w(k, 0), pow10w(k, 1), pow10w(k, 2), pow10w(k, 3))
-    val cw = longArrayOf(cLo, cHi)
-    val p = LongArray(6)
-    mul_u64Array(p, 0, t, 4, cw, 2)
-    for (i in 0 until 4) {
-        r[i] = p[i]
-    }
 }
 
 // out[i] = x - y - borrow; returns the borrow out (the C's subBorrow64).
@@ -245,9 +234,8 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
     }
     if (sa - sb >= 20) { // a, and a relative 10^-38 at most
         val k = 34 - (sa - qa)
-        val t = LongArray(4)
-        timesPow10(t, aLo, aHi, k)
-        return hypotResult(t[0], t[1], qa - k, RESIDUE_LT_HALF, rounding, ctxnull)
+        val padded = mulPow10_128_128(aLo, aHi, k)
+        return hypotResult(padded.dw0, padded.dw1, qa - k, RESIDUE_LT_HALF, rounding, ctxnull)
     }
     // Both as whole numbers of 10^e, below 10^54, with at least 36 digits in the larger.
     val low = if (qa < qb) qa else qb
@@ -260,8 +248,16 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
     val p = LongArray(6)
     val s = LongArray(6)
     val r = LongArray(3)
-    timesPow10(u, aLo, aHi, qa - e)
-    timesPow10(v, bLo, bHi, qb - e)
+    val ua = mulPow10_256_128(aLo, aHi, qa - e)
+    val vb = mulPow10_256_128(bLo, bHi, qb - e)
+    u[0] = ua.dw0
+    u[1] = ua.dw1
+    u[2] = ua.dw2
+    u[3] = ua.dw3
+    v[0] = vb.dw0
+    v[1] = vb.dw1
+    v[2] = vb.dw2
+    v[3] = vb.dw3
     sqr_u64Array(p, u, 3)
     sqr_u64Array(s, v, 3)
     var c = 0L

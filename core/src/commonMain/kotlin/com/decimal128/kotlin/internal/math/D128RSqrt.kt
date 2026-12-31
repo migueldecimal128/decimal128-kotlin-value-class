@@ -87,8 +87,8 @@ internal fun d128_rSqrt_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Conte
     return D128_ZERO // rSqrt(+inf) = +0, no exception
 }
 
-// The number of words of w[0 ..< n] up to its top nonzero one (the C's wordCount).
-private fun rSqrtU64Count(w: LongArray, nIn: Int): Int {
+// The number of words of w[0 ..< n] up to its top nonzero one, at least 1.
+private fun significantU64Indicator(w: LongArray, nIn: Int): Int {
     var n = nIn
     while ((n > 1) && (w[n - 1] == 0L)) {
         n--
@@ -96,8 +96,8 @@ private fun rSqrtU64Count(w: LongArray, nIn: Int): Int {
     return n
 }
 
-// Whether w (n words) is a multiple of 10^k, k at most 19 (the C's multipleOfPow10).
-private fun rSqrtMultipleOfPow10(w: LongArray, n: Int, k: Int): Boolean {
+// Whether w (n words) is a multiple of 10^k, k at most 19.
+private fun isMultipleOfPow10(w: LongArray, n: Int, k: Int): Boolean {
     val d = p10lo(k)
     var rem = 0L
     for (i in n - 1 downTo 0) {
@@ -137,8 +137,8 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     val t2 = longArrayOf(pow10w(m2, 0), pow10w(m2, 1), pow10w(m2, 2), pow10w(m2, 3))
     val n = LongArray(8)
     mul_u64Array(n, 0, t1, 4, t2, 4)
-    val nn = rSqrtU64Count(n, 8)
-    val nc = rSqrtU64Count(c, 2)
+    val nn = significantU64Indicator(n, 8)
+    val nc = significantU64Indicator(c, 2)
     // R = floor(N / c), below 10^76 < 2^253, and whether anything is left over.
     val quotient = LongArray(U64_STRING_MAX_COUNT)
     val fraction = divideU64Strings(quotient, n, nn, c, nc)
@@ -190,7 +190,7 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
         // Exact if the digits the rounding dropped were zeros; then the preferred exponent
         // -floor(Q(x)/2), or as near as 34 digits allow.
         val sd = digitLen_u128(s[0], s[1]) // s <= 10^38 < 2^127
-        if (sd > 34 && !rSqrtMultipleOfPow10(s, 2, sd - 34)) {
+        if (sd > 34 && !isMultipleOfPow10(s, 2, sd - 34)) {
             return result
         }
         val maxToStrip = -(q shr 1) - d128_qExp(result)

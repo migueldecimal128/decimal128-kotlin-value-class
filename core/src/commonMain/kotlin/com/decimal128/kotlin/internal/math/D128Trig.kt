@@ -36,11 +36,11 @@ import com.decimal128.kotlin.internal.core.roundViaTowardZero_finish_ctxnull
 // rounding, in the base-2 float kernel (Base2FloatKernel), whose reduction takes any
 // exponent: correctly rounded.
 
-private fun trig(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+private fun trigImpl(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
         val tz = Context(ROUND_TOWARD_ZERO)
-        val t = trig(fn, x, ROUND_TOWARD_ZERO, tz)
+        val t = trigImpl(fn, x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     if (d128_isNaN(x)) {
@@ -77,49 +77,49 @@ private fun trig(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Deci
 }
 
 internal fun d128_sin_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trig(TRIG_FUNCTION_SIN, x, rounding, ctxnull)
+    return trigImpl(TRIG_FUNCTION_SIN, x, rounding, ctxnull)
 }
 
 internal fun d128_sin_tte(x: Decimal128): Decimal128 {
-    return trig(TRIG_FUNCTION_SIN, x, ROUND_TIES_TO_EVEN, null)
+    return trigImpl(TRIG_FUNCTION_SIN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_sin_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trig(TRIG_FUNCTION_SIN, x, rnd, null)
+    return trigImpl(TRIG_FUNCTION_SIN, x, rnd, null)
 }
 
 internal fun d128_sin_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trig(TRIG_FUNCTION_SIN, x, ctx.round, ctx)
+    return trigImpl(TRIG_FUNCTION_SIN, x, ctx.round, ctx)
 }
 
 internal fun d128_cos_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trig(TRIG_FUNCTION_COS, x, rounding, ctxnull)
+    return trigImpl(TRIG_FUNCTION_COS, x, rounding, ctxnull)
 }
 
 internal fun d128_cos_tte(x: Decimal128): Decimal128 {
-    return trig(TRIG_FUNCTION_COS, x, ROUND_TIES_TO_EVEN, null)
+    return trigImpl(TRIG_FUNCTION_COS, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_cos_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trig(TRIG_FUNCTION_COS, x, rnd, null)
+    return trigImpl(TRIG_FUNCTION_COS, x, rnd, null)
 }
 
 internal fun d128_cos_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trig(TRIG_FUNCTION_COS, x, ctx.round, ctx)
+    return trigImpl(TRIG_FUNCTION_COS, x, ctx.round, ctx)
 }
 
 internal fun d128_tan_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trig(TRIG_FUNCTION_TAN, x, rounding, ctxnull)
+    return trigImpl(TRIG_FUNCTION_TAN, x, rounding, ctxnull)
 }
 
 internal fun d128_tan_tte(x: Decimal128): Decimal128 {
-    return trig(TRIG_FUNCTION_TAN, x, ROUND_TIES_TO_EVEN, null)
+    return trigImpl(TRIG_FUNCTION_TAN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_tan_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trig(TRIG_FUNCTION_TAN, x, rnd, null)
+    return trigImpl(TRIG_FUNCTION_TAN, x, rnd, null)
 }
 
 internal fun d128_tan_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trig(TRIG_FUNCTION_TAN, x, ctx.round, ctx)
+    return trigImpl(TRIG_FUNCTION_TAN, x, ctx.round, ctx)
 }

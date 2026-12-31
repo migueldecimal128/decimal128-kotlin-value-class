@@ -57,11 +57,11 @@ private fun isAtMost128(aLo: Long, aHi: Long, bLo: Long, bHi: Long): Boolean {
     return !isBelow128(bLo, bHi, aLo, aHi)
 }
 
-private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
+private fun trigPiImpl(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt).
         val tz = Context(ROUND_TOWARD_ZERO)
-        val t = trigPi(fn, x, ROUND_TOWARD_ZERO, tz)
+        val t = trigPiImpl(fn, x, ROUND_TOWARD_ZERO, tz)
         return roundViaTowardZero_finish_ctxnull(t, rounding, tz.flags, ctxnull)
     }
     if (d128_isNaN(x)) {
@@ -152,49 +152,49 @@ private fun trigPi(fn: Int, x: Decimal128, rounding: Int, ctxnull: Context?): De
 }
 
 internal fun d128_sinPi_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull)
+    return trigPiImpl(TRIG_PI_FUNCTION_SIN, x, rounding, ctxnull)
 }
 
 internal fun d128_sinPi_tte(x: Decimal128): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_SIN, x, ROUND_TIES_TO_EVEN, null)
+    return trigPiImpl(TRIG_PI_FUNCTION_SIN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_sinPi_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_SIN, x, rnd, null)
+    return trigPiImpl(TRIG_PI_FUNCTION_SIN, x, rnd, null)
 }
 
 internal fun d128_sinPi_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_SIN, x, ctx.round, ctx)
+    return trigPiImpl(TRIG_PI_FUNCTION_SIN, x, ctx.round, ctx)
 }
 
 internal fun d128_cosPi_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_COS, x, rounding, ctxnull)
+    return trigPiImpl(TRIG_PI_FUNCTION_COS, x, rounding, ctxnull)
 }
 
 internal fun d128_cosPi_tte(x: Decimal128): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_COS, x, ROUND_TIES_TO_EVEN, null)
+    return trigPiImpl(TRIG_PI_FUNCTION_COS, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_cosPi_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_COS, x, rnd, null)
+    return trigPiImpl(TRIG_PI_FUNCTION_COS, x, rnd, null)
 }
 
 internal fun d128_cosPi_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_COS, x, ctx.round, ctx)
+    return trigPiImpl(TRIG_PI_FUNCTION_COS, x, ctx.round, ctx)
 }
 
 internal fun d128_tanPi_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull)
+    return trigPiImpl(TRIG_PI_FUNCTION_TAN, x, rounding, ctxnull)
 }
 
 internal fun d128_tanPi_tte(x: Decimal128): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_TAN, x, ROUND_TIES_TO_EVEN, null)
+    return trigPiImpl(TRIG_PI_FUNCTION_TAN, x, ROUND_TIES_TO_EVEN, null)
 }
 
 internal fun d128_tanPi_rnd(x: Decimal128, rnd: Int): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_TAN, x, rnd, null)
+    return trigPiImpl(TRIG_PI_FUNCTION_TAN, x, rnd, null)
 }
 
 internal fun d128_tanPi_ctx(x: Decimal128, ctx: Context): Decimal128 {
-    return trigPi(TRIG_PI_FUNCTION_TAN, x, ctx.round, ctx)
+    return trigPiImpl(TRIG_PI_FUNCTION_TAN, x, ctx.round, ctx)
 }

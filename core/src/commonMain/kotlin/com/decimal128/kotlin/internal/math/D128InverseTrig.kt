@@ -149,7 +149,7 @@ private fun quotientRounded(neg: Boolean, zLo0: Long, zHi0: Long, e: Int, exactQ
  * The angle of the point ((-1)^left xc 10^xq, yc 10^yq), both nonzero and finite, with the sign
  * neg, in radians or, if pi, in half-revolutions; not an exact result.
  */
-private fun angle(
+private fun inverseTrigImpl(
     pi: Boolean, neg: Boolean, left: Boolean, ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long, xq: Int,
     rounding: Int, ctxnull: Context?,
 ): Decimal128 {
@@ -229,7 +229,7 @@ private fun arcTangent(pi: Boolean, x: Decimal128, rounding: Int, ctxnull: Conte
     if (!pi && (q + n <= -20)) {
         return fixedNudge(neg, cLo, cHi, q, false, rounding, ctxnull) // x - x^3/3
     }
-    return angle(pi, neg, false, cLo, cHi, q, 1L, 0L, 0, rounding, ctxnull)
+    return inverseTrigImpl(pi, neg, false, cLo, cHi, q, 1L, 0L, 0, rounding, ctxnull)
 }
 
 /** asin, acos or their half-revolution forms */
@@ -388,7 +388,7 @@ private fun arcTangent2(pi: Boolean, y: Decimal128, x: Decimal128, rounding: Int
             }
         }
     }
-    return angle(pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
+    return inverseTrigImpl(pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
 }
 
 internal fun d128_asin_rnd_ctxnull(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {

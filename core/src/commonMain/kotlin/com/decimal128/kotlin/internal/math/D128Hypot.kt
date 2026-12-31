@@ -117,15 +117,18 @@ private fun timesPow10(r: LongArray, cLo: Long, cHi: Long, k: Int) {
     }
 }
 
-// The borrow out of a - b - c (c 0 or 1), whose 64-bit difference is difference (the C's
-// subBorrow64).
-private fun hypotBorrowOut(a: Long, b: Long, difference: Long): Long {
-    return ((a.inv() and b) or ((a xor b).inv() and difference)) ushr 63
+// out[i] = x - y - borrow; returns the borrow out (the C's subBorrow64).
+private fun subtractWithBorrow(out: LongArray, i: Int, x: Long, y: Long, borrow: Long): Long {
+    val d = x - y - borrow
+    out[i] = d
+    return ((x.inv() and y) or ((x xor y).inv() and d)) ushr 63
 }
 
-// The carry out of a + b + c (c 0 or 1), whose 64-bit sum is sum (the C's addCarry64).
-private fun hypotCarryOut(a: Long, b: Long, sum: Long): Long {
-    return ((a and b) or ((a or b) and sum.inv())) ushr 63
+// out[i] = x + y + carry; returns the carry out (the C's addCarry64).
+private fun addWithCarry(out: LongArray, i: Int, x: Long, y: Long, carry: Long): Long {
+    val s = x + y + carry
+    out[i] = s
+    return ((x and y) or ((x or y) and s.inv())) ushr 63
 }
 
 private const val TWO_TO_THE_MINUS_64: Double = 1.0 / 18446744073709551616.0
@@ -180,18 +183,12 @@ private fun rootExact(r: LongArray, n: LongArray): Boolean {
         var b = 0L
         var any = 0L
         for (i in 0 until 6) {
-            val v = n[i] - p[i] - b
-            b = hypotBorrowOut(n[i], p[i], v)
-            e[i] = v
-            any = any or v
+            b = subtractWithBorrow(e, i, n[i], p[i], b)
+            any = any or e[i]
         }
         if (b != 0L) {
-            val r0 = r[0] - 1L
-            b = hypotBorrowOut(r[0], 1L, r0)
-            r[0] = r0
-            val r1 = r[1] - b
-            b = hypotBorrowOut(r[1], 0L, r1)
-            r[1] = r1
+            b = subtractWithBorrow(r, 0, r[0], 1L, 0L)
+            b = subtractWithBorrow(r, 1, r[1], 0L, b)
             r[2] -= b
             continue
         }
@@ -209,13 +206,9 @@ private fun rootExact(r: LongArray, n: LongArray): Boolean {
                 return false
             }
         }
-        val r0 = r[0] + 1L
-        var c = hypotCarryOut(r[0], 1L, r0)
-        r[0] = r0
-        val r1 = r[1] + c
-        c = hypotCarryOut(r[1], 0L, r1)
-        r[1] = r1
-        r[2] += c
+        b = addWithCarry(r, 0, r[0], 1L, 0L)
+        b = addWithCarry(r, 1, r[1], 0L, b)
+        r[2] += b
     }
 }
 
@@ -273,9 +266,7 @@ private fun hypotFnzFnz(x: Decimal128, y: Decimal128, rounding: Int, ctxnull: Co
     sqr_u64Array(s, v, 3)
     var c = 0L
     for (i in 0 until 6) {
-        val sum = p[i] + s[i] + c
-        c = hypotCarryOut(p[i], s[i], sum)
-        s[i] = sum
+        c = addWithCarry(s, i, p[i], s[i], c)
     }
     val exact = rootExact(r, s)
     var drop = sa - e - 36 // the root has sa - e or sa - e + 1 digits; keep 36 or 37

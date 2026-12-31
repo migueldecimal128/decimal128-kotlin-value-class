@@ -107,10 +107,11 @@ private fun isMultipleOfPow10(w: LongArray, n: Int, k: Int): Boolean {
     return rem == 0L
 }
 
-// The borrow out of a - b - c (c 0 or 1), whose 64-bit difference is difference (the C's
-// subBorrow64).
-private fun rSqrtBorrowOut(a: Long, b: Long, difference: Long): Long {
-    return ((a.inv() and b) or ((a xor b).inv() and difference)) ushr 63
+// out[i] = x - y - borrow; returns the borrow out (the C's subBorrow64).
+private fun subtractWithBorrow(out: LongArray, i: Int, x: Long, y: Long, borrow: Long): Long {
+    val d = x - y - borrow
+    out[i] = d
+    return ((x.inv() and y) or ((x xor y).inv() and d)) ushr 63
 }
 
 private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal128 {
@@ -151,9 +152,7 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     sqr_u64Array(sq, s, 4)
     var b = 0L
     for (i in 0 until 4) {
-        val v = r[i] - sq[i] - b
-        b = rSqrtBorrowOut(r[i], sq[i], v)
-        rem[i] = v
+        b = subtractWithBorrow(rem, i, r[i], sq[i], b)
     }
     // N / c - s^2 = rem + f, with f = (N mod c) / c in [0, 1). Against (s + 1/2)^2 - s^2 = s + 1/4:
     // rem < s is below a half, rem > s above; at rem = s it is f against 1/4.
@@ -174,12 +173,12 @@ private fun rSqrtFnz(x: Decimal128, rounding: Int, ctxnull: Context?): Decimal12
     } else {
         // N mod c = N - R c, below c < 2^117; 4 (N mod c) against c.
         val rc = LongArray(6)
+        val left = LongArray(2)
         mul_u64Array(rc, 0, r, 4, c, 2)
-        val left0 = n[0] - rc[0]
-        val bl = rSqrtBorrowOut(n[0], rc[0], left0)
-        val left1 = n[1] - rc[1] - bl
-        val fourLo = left0 shl 2
-        val fourHi = (left1 shl 2) or (left0 ushr 62)
+        b = subtractWithBorrow(left, 0, n[0], rc[0], 0L)
+        subtractWithBorrow(left, 1, n[1], rc[1], b)
+        val fourLo = left[0] shl 2
+        val fourHi = (left[1] shl 2) or (left[0] ushr 62)
         val fourBelow = unsignedLT(fourHi, c[1]) || (fourHi == c[1] && unsignedLT(fourLo, c[0]))
         val cBelow = unsignedLT(c[1], fourHi) || (c[1] == fourHi && unsignedLT(c[0], fourLo))
         residue = if (fourBelow) RESIDUE_LT_HALF else (if (cBelow) RESIDUE_GT_HALF else RESIDUE_HALF)

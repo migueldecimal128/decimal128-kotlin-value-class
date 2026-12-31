@@ -7,7 +7,6 @@ import com.decimal128.kotlin.Decimal128
 
 import com.decimal128.kotlin.internal.core.InvalidCause.CONVERT_NON_FINITE_TO_INTEGER
 import com.decimal128.kotlin.internal.primitive.pow10_128_dw0
-import com.decimal128.kotlin.internal.primitive.pow10_128_dw1
 import com.decimal128.kotlin.internal.primitive.recip5_64_m
 import com.decimal128.kotlin.internal.primitive.recip5_64_s
 import com.decimal128.kotlin.internal.primitive.umulHi_64_64x64
@@ -180,8 +179,9 @@ private const val RTI_SIGN: Long = 1L shl 49
 // one with k <= 34 by one word of floor(2^128 / 10^k) (k >= 20) or by
 // divRemPow10_recip128. Past those, the coefficient (below 2^64 or 10^34) is under
 // half of 10^k, so the quotient is 0 and only the directed roundings can make it 1.
-// An integral finite x is returned unchanged. Returns null for Round05Up, unnecessary
-// and the specials, which the general body takes.
+// An integral finite x is returned unchanged. Round05Up and the specials are not
+// taken here: roundToIntegralGeneral takes them. In Kotlin: unnecessary is not taken
+// here either.
 private fun roundToIntegralDirect(x: Decimal128, rounding: Int, ctxnull: Context?, suppressInexact: Boolean): Decimal128? {
     if (!d128_isFinite(x)) {
         return null
@@ -200,15 +200,15 @@ private fun roundToIntegralDirect(x: Decimal128, rounding: Int, ctxnull: Context
     var half = false // the remainder exactly half of 10^k
     var nz = (c0 or c1) != 0L // the remainder is nonzero
     if (c1 == 0L && k <= 19) {
-        val d = pow10_128_dw0(k)
+        val d = p10lo(k)
         q0 = umulHi_64_64x64(c0 ushr k, recip5_64_m(k)) ushr recip5_64_s(k)
         val r = c0 - q0 * d
         above = unsignedLT(d ushr 1, r)
         half = r == (d ushr 1)
         nz = r != 0L
     } else if (c1 != 0L && k <= 34) {
-        val d0 = pow10_128_dw0(k)
-        val d1 = pow10_128_dw1(k)
+        val d0 = p10lo(k)
+        val d1 = p10hi(k)
         var r0: Long
         var r1: Long
         if (k >= 20) {
@@ -260,8 +260,8 @@ private fun roundToIntegralDirect(x: Decimal128, rounding: Int, ctxnull: Context
     return Decimal128(q0, (if (sign) RTI_SIGN else 0L) or q1)
 }
 
-// The rest: Round05Up, unnecessary and the specials (the direct path takes every
-// finite x in the other directions).
+// The rest: Round05Up and the specials (the direct path takes every finite x in the
+// other directions). In Kotlin: unnecessary too.
 private fun roundToIntegralGeneral(x: Decimal128, rounding: Int, ctxnull: Context?, suppressInexact: Boolean): Decimal128 {
     if (rounding >= ROUND_05_UP) {
         // Cold route for round-05up and unnecessary (RoundViaTowardZero.kt). Both

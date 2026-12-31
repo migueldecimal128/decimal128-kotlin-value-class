@@ -46,7 +46,7 @@ import com.decimal128.kotlin.internal.primitive.unsignedLT
 // toward it; a tiny y/x makes atan2 a nudge of y/x, of pi or of pi/2.
 
 /** v times 10^q, an exact result: 1/4, 1/2, 3/4 or 1 (25, -2; 5, -1; 75, -2; 1, 0). */
-private fun exact(neg: Boolean, v: Long, q: Int, ctxnull: Context?): Decimal128 {
+private fun arcExact(neg: Boolean, v: Long, q: Int, ctxnull: Context?): Decimal128 {
     return d128_fromInt64QExp_ctxnull(if (neg) -v else v, q, ctxnull)
 }
 
@@ -54,7 +54,7 @@ private fun exact(neg: Boolean, v: Long, q: Int, ctxnull: Context?): Decimal128 
  * A constant c 10^q, c = (cHi:cLo), given by its first 34 digits and whether the rest is above a
  * half: nudged (by less than a tenth of a unit) by a term too small to cross a half, rounded.
  */
-private fun constant(neg: Boolean, cLo: Long, cHi: Long, q: Int, aboveHalf: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
+private fun arcConstant(neg: Boolean, cLo: Long, cHi: Long, q: Int, aboveHalf: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
     if (aboveHalf) {
         val lo = cLo + 1
         return fixedNudge(neg, lo, cHi + (if (lo == 0L) 1L else 0L), q, false, rounding, ctxnull)
@@ -62,14 +62,14 @@ private fun constant(neg: Boolean, cLo: Long, cHi: Long, q: Int, aboveHalf: Bool
     return fixedNudge(neg, cLo, cHi, q, true, rounding, ctxnull)
 }
 
-private fun halfPi(neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
-    return constant(
+private fun arcHalfPi(neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
+    return arcConstant(
         neg, TRIG_DEC_PI_OVER_2_C_LO, TRIG_DEC_PI_OVER_2_C_HI, -33, TRIG_DEC_PI_OVER_2_ABOVE_HALF, rounding, ctxnull,
     )
 }
 
-private fun fullPi(neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
-    return constant(neg, TRIG_DEC_PI_C_LO, TRIG_DEC_PI_C_HI, -33, TRIG_DEC_PI_ABOVE_HALF, rounding, ctxnull)
+private fun arcFullPi(neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
+    return arcConstant(neg, TRIG_DEC_PI_C_LO, TRIG_DEC_PI_C_HI, -33, TRIG_DEC_PI_ABOVE_HALF, rounding, ctxnull)
 }
 
 /** The quotient of quotient: z = (zHi:zLo), e, and whether it is exact. */
@@ -86,9 +86,9 @@ private fun timesTenPlus(out: LongArray, lo: Long, hi: Long, d: Long) {
 
 /**
  * y/x = yc 10^yq / (xc 10^xq) as z 10^e, z of 36 digits (35 if it is 10^35 less 1) and the
- * remainder: exact when the remainder is 0. Long division, digit by digit (the C's quotient).
+ * remainder: exact when the remainder is 0. Long division, digit by digit (the C's arcQuotient).
  */
-private fun quotient(ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long, xq: Int): TrigQuotient {
+private fun arcQuotient(ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long, xq: Int): TrigQuotient {
     val digits = IntArray(34)
     var ny = 0
     val t = longArrayOf(ycLo, ycHi)
@@ -133,7 +133,7 @@ private fun quotient(ycLo: Long, ycHi: Long, yq: Int, xcLo: Long, xcHi: Long, xq
  * z 10^e, a little more (when !exact: z is y/x cut short) or a little less (exact: z less 1 and
  * above a half), rounded.
  */
-private fun quotientRounded(neg: Boolean, zLo0: Long, zHi0: Long, e: Int, exactQ: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
+private fun arcQuotientRounded(neg: Boolean, zLo0: Long, zHi0: Long, e: Int, exactQ: Boolean, rounding: Int, ctxnull: Context?): Decimal128 {
     var zLo = zLo0
     var zHi = zHi0
     if (exactQ) {
@@ -160,18 +160,18 @@ private fun inverseTrigImpl(
         if (pi) {
             return fixedNudge(neg, 5L, 0L, -1, left, rounding, ctxnull)
         }
-        return halfPi(neg, rounding, ctxnull)
+        return arcHalfPi(neg, rounding, ctxnull)
     }
     if (delta <= -40) { // y/x below 10^-39
         if (left) { // pi less it
             if (pi) {
                 return fixedNudge(neg, 1L, 0L, 0, false, rounding, ctxnull)
             }
-            return fullPi(neg, rounding, ctxnull)
+            return arcFullPi(neg, rounding, ctxnull)
         }
         if (!pi) { // y/x less a relative 10^-78 at most: 36 digits leave it on the same side of each half
-            val z = quotient(ycLo, ycHi, yq, xcLo, xcHi, xq)
-            return quotientRounded(neg, z.zLo, z.zHi, z.e, z.exact, rounding, ctxnull)
+            val z = arcQuotient(ycLo, ycHi, yq, xcLo, xcHi, xq)
+            return arcQuotientRounded(neg, z.zLo, z.zHi, z.e, z.exact, rounding, ctxnull)
         }
         // (y/x)/pi, its series' second term below 10^-78 of the first: y/x moved to 10^-40, and the
         // power of ten after
@@ -187,9 +187,9 @@ private fun inverseTrigImpl(
     if (!pi && !left && (delta <= -19)) {
         // A y/x below 10^-18 that is exact in 36 digits leaves atan(y/x) = y/x (1 - (y/x)^2/3 + ...)
         // too near it for the fixed-point bound; it is y/x nudged down.
-        val z = quotient(ycLo, ycHi, yq, xcLo, xcHi, xq)
+        val z = arcQuotient(ycLo, ycHi, yq, xcLo, xcHi, xq)
         if (z.exact) {
-            return quotientRounded(neg, z.zLo, z.zHi, z.e, true, rounding, ctxnull)
+            return arcQuotientRounded(neg, z.zLo, z.zHi, z.e, true, rounding, ctxnull)
         }
     }
     return base2FloatAngle(ARC_FUNCTION_ATAN2, pi, neg, left, ycLo, ycHi, yq, xcLo, xcHi, xq, rounding, ctxnull)
@@ -213,7 +213,7 @@ private fun arcTangent(pi: Boolean, x: Decimal128, rounding: Int, ctxnull: Conte
     }
     val neg = d128_signFlag(x)
     if (d128_isInfinite(x)) {
-        return if (pi) exact(neg, 5L, -1, ctxnull) else halfPi(neg, rounding, ctxnull) // 9.2.1
+        return if (pi) arcExact(neg, 5L, -1, ctxnull) else arcHalfPi(neg, rounding, ctxnull) // 9.2.1
     }
     if (d128_isZero(x)) {
         return d128_zero(neg, 0)
@@ -224,7 +224,7 @@ private fun arcTangent(pi: Boolean, x: Decimal128, rounding: Int, ctxnull: Conte
     val q = d128_qExp(x)
     val n = digitLen_u128(cLo, cHi)
     if (pi && (q + n == 1) && (q <= 0) && isPowerOfTen(cLo, cHi, n)) {
-        return exact(neg, 25L, -2, ctxnull) // atanPi(+-1)
+        return arcExact(neg, 25L, -2, ctxnull) // atanPi(+-1)
     }
     if (!pi && (q + n <= -20)) {
         return fixedNudge(neg, cLo, cHi, q, false, rounding, ctxnull) // x - x^3/3
@@ -250,7 +250,7 @@ private fun arcSineCosine(acos: Boolean, pi: Boolean, x: Decimal128, rounding: I
         if (!acos) {
             return d128_zero(neg, 0)
         }
-        return if (pi) exact(false, 5L, -1, ctxnull) else halfPi(false, rounding, ctxnull)
+        return if (pi) arcExact(false, 5L, -1, ctxnull) else arcHalfPi(false, rounding, ctxnull)
     }
     val cx = d128_u128(x)
     val cLo = cx.dw0
@@ -263,19 +263,19 @@ private fun arcSineCosine(acos: Boolean, pi: Boolean, x: Decimal128, rounding: I
             return ctxSignalInvalidOperation_ctxnull(ctxnull, OUTSIDE_DOMAIN, D128_QNAN0)
         }
         if (!acos) {
-            return if (pi) exact(neg, 5L, -1, ctxnull) else halfPi(neg, rounding, ctxnull) // +-1
+            return if (pi) arcExact(neg, 5L, -1, ctxnull) else arcHalfPi(neg, rounding, ctxnull) // +-1
         }
         if (!neg) {
             return d128_zero(false, 0) // 9.2.1
         }
-        return if (pi) exact(false, 1L, 0, ctxnull) else fullPi(false, rounding, ctxnull)
+        return if (pi) arcExact(false, 1L, 0, ctxnull) else arcFullPi(false, rounding, ctxnull)
     }
     if (acos) {
         if (sci <= -36) { // pi/2 less x, x below a thousandth of a unit of pi/2's last digit
             if (pi) {
                 return fixedNudge(false, 5L, 0L, -1, neg, rounding, ctxnull)
             }
-            return halfPi(false, rounding, ctxnull)
+            return arcHalfPi(false, rounding, ctxnull)
         }
     } else if (!pi && (sci <= -20)) {
         return fixedNudge(neg, cLo, cHi, q, true, rounding, ctxnull) // x + x^3/6
@@ -332,34 +332,34 @@ private fun arcTangent2(pi: Boolean, y: Decimal128, x: Decimal128, rounding: Int
         if (!left) {
             return d128_zero(neg, 0)
         }
-        return if (pi) exact(neg, 1L, 0, ctxnull) else fullPi(neg, rounding, ctxnull)
+        return if (pi) arcExact(neg, 1L, 0, ctxnull) else arcFullPi(neg, rounding, ctxnull)
     }
     if (yinf) {
         if (xinf) {
             if (pi) {
-                return exact(neg, if (left) 75L else 25L, -2, ctxnull)
+                return arcExact(neg, if (left) 75L else 25L, -2, ctxnull)
             }
             if (left) {
-                return constant(
+                return arcConstant(
                     neg, TRIG_DEC_3PI_OVER_4_C_LO, TRIG_DEC_3PI_OVER_4_C_HI, -33, TRIG_DEC_3PI_OVER_4_ABOVE_HALF,
                     rounding, ctxnull,
                 )
             }
-            return constant(
+            return arcConstant(
                 neg, TRIG_DEC_PI_OVER_4_C_LO, TRIG_DEC_PI_OVER_4_C_HI, -34, TRIG_DEC_PI_OVER_4_ABOVE_HALF, rounding,
                 ctxnull,
             )
         }
-        return if (pi) exact(neg, 5L, -1, ctxnull) else halfPi(neg, rounding, ctxnull)
+        return if (pi) arcExact(neg, 5L, -1, ctxnull) else arcHalfPi(neg, rounding, ctxnull)
     }
     if (xinf) {
         if (!left) {
             return d128_zero(neg, 0)
         }
-        return if (pi) exact(neg, 1L, 0, ctxnull) else fullPi(neg, rounding, ctxnull)
+        return if (pi) arcExact(neg, 1L, 0, ctxnull) else arcFullPi(neg, rounding, ctxnull)
     }
     if (xzero) {
-        return if (pi) exact(neg, 5L, -1, ctxnull) else halfPi(neg, rounding, ctxnull)
+        return if (pi) arcExact(neg, 5L, -1, ctxnull) else arcHalfPi(neg, rounding, ctxnull)
     }
     val cy = d128_u128(y)
     val cx = d128_u128(x)
@@ -384,7 +384,7 @@ private fun arcTangent2(pi: Boolean, y: Decimal128, x: Decimal128, rounding: Int
                 scaleTen(b, xcLo, xcHi, -k)
             }
             if ((a[0] == b[0]) && (a[1] == b[1])) {
-                return exact(neg, if (left) 75L else 25L, -2, ctxnull)
+                return arcExact(neg, if (left) 75L else 25L, -2, ctxnull)
             }
         }
     }

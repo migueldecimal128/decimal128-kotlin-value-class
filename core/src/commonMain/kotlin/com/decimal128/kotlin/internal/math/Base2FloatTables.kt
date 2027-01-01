@@ -3,12 +3,19 @@
 
 package com.decimal128.kotlin.internal.math
 
-// Constants of the base-2 float kernel, least significant first, the top bit of the last word
-// set, transcribed by a script from decimal128-c 853412f's core/src/Base2FloatTables.h
-// (decimal128-c-libbid 648b420 src/bid_wide_tables.h, make_wide_tables.py). Do not edit by hand.
-// BASE2_FLOAT_LN2 is in Base2FloatKernel.
+// Constants of the base-2 float kernel, 12 words, least significant first, the top bit of
+// the last word set: decimal128-c-libbid 648b420 src/bid_wide_tables.h (make_wide_tables.py).
+// A port of decimal128-c's Base2FloatTables.h. No caller writes an element.
 
-// pi / 4, 768 fraction bits (pi with the exponent 2)
+/** ln 2, 768 fraction bits */
+internal val BASE2_FLOAT_LN2: LongArray = longArrayOf(
+    0x256fa0ec7657f74buL.toLong(), 0xb9ea9bc3b136603buL.toLong(), 0x1acbda11317c387euL.toLong(),
+    0x3e96ca16224ae8c5uL.toLong(), 0x27573b291169b825uL.toLong(), 0xed2eae35c1382144uL.toLong(),
+    0x559552fb4afa1b10uL.toLong(), 0xe7b876206debac98uL.toLong(), 0x8a0d175b8baafa2buL.toLong(),
+    0x40f343267298b62duL.toLong(), 0xc9e3b39803f2f6afuL.toLong(), 0xb17217f7d1cf79abuL.toLong(),
+)
+
+/** pi / 4, 768 fraction bits (pi with the exponent 2) */
 internal val BASE2_FLOAT_PI: LongArray = longArrayOf(
     0xee386bfb5a899fa6uL.toLong(), 0x0bff5cb6f406b7eduL.toLong(), 0xf44c42e9a637ed6buL.toLong(),
     0xe485b576625e7ec6uL.toLong(), 0x4fe1356d6d51c245uL.toLong(), 0x302b0a6df25f1437uL.toLong(),
@@ -16,10 +23,13 @@ internal val BASE2_FLOAT_PI: LongArray = longArrayOf(
     0x29024e088a67cc74uL.toLong(), 0xc4c6628b80dc1cd1uL.toLong(), 0xc90fdaa22168c234uL.toLong(),
 )
 
-// 1/pi, 338 words (21,632 fraction bits), for the reduction of sin, cos and tan of any decimal128:
-// the multiply keeps the window of it that matters (turns), and the fixed-point path the top 8 words
+/** The word count of BASE2_FLOAT_INV_PI. */
 internal const val BASE2_FLOAT_INV_PI_WORDS: Int = 338
 
+/**
+ * 1/pi, 338 words (21,632 fraction bits), for the reduction of sin, cos and tan of any decimal128:
+ * the multiply keeps the window of it that matters (turns), and the fixed-point path the top 8 words
+ */
 internal val BASE2_FLOAT_INV_PI: LongArray = longArrayOf(
     0xb8f15baad4c53e00uL.toLong(), 0xaa99f8531eda1cccuL.toLong(), 0xc93a49a71c05497buL.toLong(),
     0x3c71553b2867f0aauL.toLong(), 0x7e4fd2fb951c4e34uL.toLong(), 0x1361183878020a09uL.toLong(),

@@ -9,34 +9,40 @@ import com.decimal128.kotlin.internal.core.bitLen_u64
 import com.decimal128.kotlin.internal.core.digitLen_u128
 import com.decimal128.kotlin.internal.core.finalizeOverflow_ctxnull
 import com.decimal128.kotlin.internal.primitive.unsignedLT
-import kotlin.math.floor
 
-// sinh, cosh and tanh on the fixed-point e^x of FixedPointExpLog (expCore), asinh, acosh and atanh
-// on its ln(1 + v) (lnCore), with short series near 0 and a 4-word binary floating point
-// (Base2FloatArithmetic, BASE2_FLOAT_256) between them: a port of decimal128-c e8ef54e's
-// FixedPointHyperbolic.c. Like FixedPointElementary's functions, each returns the correctly rounded
-// result, with its flags in ctxnull, when its error bound decides the rounding, and null, with no
-// result and no flags, when it does not; the caller then takes the base-2 float kernel
-// (Base2FloatKernel).
+// sinh, cosh and tanh on the fixed-point e^x of FixedPointExpLog (expCore), asinh, acosh and
+// atanh on its ln(1 + v) (lnCore), with short series near 0 and a 4-word binary floating point
+// (Base2FloatArithmetic) between them. Like FixedPointElementary's functions, each returns
+// the correctly rounded result, with its flags in ctxnull, when its error bound decides the
+// rounding, and null, with no result and no flags, when it does not; the caller then takes the
+// base-2 float kernel (Base2FloatKernel). A port of decimal128-c's FixedPointHyperbolic.c.
 //
-// Error bounds. A value v with a relative error below 2^-R, rounded to 34 digits (v below
-// 10^34 units, 10^34 < 2^113), is off by less than 2^(113 - R) of a unit: fixedDecimal's
-// window is R - 114. expCore's e^|x| = y 10^k has y in [1, 10) and an error below 6 of its
-// 188 fraction bits, a relative error below 2^-185.4; the 4-word arithmetic adds a few in
-// 2^-250 at each step. lnCore's s = ln v has an absolute error below 6 of its 192 fraction
-// bits, 2^-189.4, all told.
+// Error bounds. A value v with a relative error below 2^-R, rounded to 34 digits (v below 10^34
+// units, 10^34 < 2^113), is off by less than 2^(113 - R) of a unit: fixedDecimal's window is R -
+// 114. expCore's e^|x| = y 10^k has y in [1, 10) and an error below 6 of its 188 fraction bits, a
+// relative error below 2^-185.4; the 4-word arithmetic adds a few in 2^-250 at each step. lnCore's
+// s = ln v has an absolute error below 6 of its 192 fraction bits, 2^-189.4, all told.
 
-private val W4: Base2FloatArithmetic = BASE2_FLOAT_256
+/**
+ * The borrow out of a - b - c (c 0 or 1), whose 64-bit difference is difference (the C's
+ * subBorrow64).
+ */
+private fun borrowOfDifference(a: Long, b: Long, difference: Long): Long {
+    return ((a.inv() and b) or ((a xor b).inv() and difference)) ushr 63
+}
+
+/** The word count of the floating point here, the C's BN. */
+private const val BN: Int = 4
 
 /** |x| = c 10^q as a 4-word number, from c times or divided by 19 digits at a time: |q| at most 76. */
 private fun decimalValue(cLo: Long, cHi: Long, q: Int): Base2Float {
-    return W4.pow10(W4.of128(cLo, cHi), q)
+    return Base2Float.of128(BN, cLo, cHi).pow10(q)
 }
 
 /** y 10^k from expCore: y has 188 fraction bits. */
 private fun expValue(y: LongArray, k: Int): Base2Float {
     val w = longArrayOf(0L, 0L, y[0], y[1], y[2])
-    return W4.pow10(W4.norm(w, 5, 4, false), k)
+    return Base2Float.norm(BN, w, 5, 4, false).pow10(k)
 }
 
 /** v, at least 10^-42 and below 2^128, rounded, its error being below 2^-window of a unit. */
@@ -45,7 +51,7 @@ private fun roundValue(v: Base2Float, window: Int, neg: Boolean, rounding: Int, 
         return null
     }
     val m = longArrayOf(0L, v.w[0], v.w[1], v.w[2], v.w[3]) // v = m / 2^(320 - v.e)
-    val guess = floor((v.e.toDouble() - 1) * 0.30102999566398120).toInt()
+    val guess = floorToInt((v.e.toDouble() - 1) * 0.30102999566398120)
     val r = fixedDecimal(m, 5, 320 - v.e, guess, window) ?: return null
     return roundFixed(neg, r.zLo, r.zHi, r.aboveHalf, r.firstDigit - 33, rounding, ctxnull)
 }
@@ -56,7 +62,10 @@ private fun lnOfValue(s: LongArray, v: Base2Float) {
     val f = longArrayOf(
         (v.w[1] shl 1) or (v.w[0] ushr 63), (v.w[2] shl 1) or (v.w[1] ushr 63), (v.w[3] shl 1) or (v.w[2] ushr 63),
     )
-    s.fill(0L)
+    s[0] = 0L
+    s[1] = 0L
+    s[2] = 0L
+    s[3] = 0L
     addMultiple(s, FIXED_LN2, 0L, v.e - 1)
     lnCore(f, s)
 }
@@ -80,7 +89,10 @@ private fun lnOfTwice(s: LongArray, cLo: Long, cHi: Long, q: Int) {
         }
     }
     val v = longArrayOf(0L, cfLo, cfHi)
-    s.fill(0L)
+    s[0] = 0L
+    s[1] = 0L
+    s[2] = 0L
+    s[3] = 0L
     addMultiple(s, FIXED_LN10, 2L, q)
     addMultiple(s, FIXED_LN2, 0L, e + 1)
     lnCore(v, s)
@@ -90,7 +102,7 @@ private fun lnOfTwice(s: LongArray, cLo: Long, cHi: Long, q: Int) {
  * s, a logarithm with an absolute error below 2^-189.4 and at least 2^-190, or, when halve,
  * half of it, rounded.
  */
-private fun roundLogarithm(s: LongArray, halve: Boolean, neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128? {
+private fun roundLog(s: LongArray, halve: Boolean, neg: Boolean, rounding: Int, ctxnull: Context?): Decimal128? {
     var top = 3
     while ((top > 0) && (s[top] == 0L)) {
         top--
@@ -110,7 +122,7 @@ private fun roundLogarithm(s: LongArray, halve: Boolean, neg: Boolean, rounding:
     if (window > 100) {
         window = 100
     }
-    val guess = floor((b - 193).toDouble() * 0.30102999566398120).toInt()
+    val guess = floorToInt((b - 193).toDouble() * 0.30102999566398120)
     val r = fixedDecimal(s, 4, 192, guess, window) ?: return null
     return roundFixed(neg, r.zLo, r.zHi, r.aboveHalf, r.firstDigit - 33, rounding, ctxnull)
 }
@@ -120,57 +132,57 @@ private fun roundLogarithm(s: LongArray, halve: Boolean, neg: Boolean, rounding:
  * sinh x / x = 1 + x^2/3! + x^4/5! + ...
  */
 private fun sinhOverX(x2: Base2Float): Base2Float {
-    val one = W4.of(1)
+    val one = Base2Float.of(BN, 1)
     var s = one
     for (n in 7L downTo 1L) {
-        s = W4.add(one, W4.divw(W4.mul(x2, s), (2 * n) * (2 * n + 1)))
+        s = one.add(x2.mul(s).divw((2 * n) * (2 * n + 1)))
     }
     return s
 }
 
 /** cosh x = 1 + x^2/2! + x^4/4! + ... */
 private fun coshSeries(x2: Base2Float): Base2Float {
-    val one = W4.of(1)
+    val one = Base2Float.of(BN, 1)
     var s = one
     for (n in 7L downTo 1L) {
-        s = W4.add(one, W4.divw(W4.mul(x2, s), (2 * n - 1) * (2 * n)))
+        s = one.add(x2.mul(s).divw((2 * n - 1) * (2 * n)))
     }
     return s
 }
 
 /** asinh x / x = 1 - x^2/6 + 3x^4/40 - ..., the ratio of the terms being -x^2 (2n - 1)^2 / (2n (2n + 1)) */
 private fun asinhOverX(x2: Base2Float): Base2Float {
-    val one = W4.of(1)
+    val one = Base2Float.of(BN, 1)
     var s = one
     for (n in 7L downTo 1L) {
-        s = W4.sub(one, W4.divw(W4.mulw(W4.mul(x2, s), (2 * n - 1) * (2 * n - 1)), (2 * n) * (2 * n + 1)))
+        s = one.sub(x2.mul(s).mulw((2 * n - 1) * (2 * n - 1)).divw((2 * n) * (2 * n + 1)))
     }
     return s
 }
 
 /** atanh x / x = 1 + x^2/3 + x^4/5 + ..., the ratio of the terms being x^2 (2n - 1) / (2n + 1) */
 private fun atanhOverX(x2: Base2Float): Base2Float {
-    val one = W4.of(1)
+    val one = Base2Float.of(BN, 1)
     var s = one
     for (n in 7L downTo 1L) {
-        s = W4.add(one, W4.divw(W4.mulw(W4.mul(x2, s), 2 * n - 1), 2 * n + 1))
+        s = one.add(x2.mul(s).mulw(2 * n - 1).divw(2 * n + 1))
     }
     return s
 }
 
 /**
  * The series near 0. Each 4-word step is low by less than 2^-255 of its value, and the series
- * leave out less than 2^-224: R is above 244, so the window can be 130. It must be that wide
- * for a short x, whose first terms can be exact in 34 digits: cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
+ * leave out less than 2^-224: R is above 244, so the window can be 130. It must be that wide for
+ * a short x, whose first terms can be exact in 34 digits: cosh 4E-16 = 1 + 8E-32 + 6.7E-64.
  */
 private fun nearZero(fn: Int, neg: Boolean, x: Base2Float, rounding: Int, ctxnull: Context?): Decimal128? {
-    val x2 = W4.sqr(x)
+    val x2 = x.sqr()
     val v = when (fn) {
-        HYPERBOLIC_FUNCTION_SINH -> W4.mul(x, sinhOverX(x2))
+        HYPERBOLIC_FUNCTION_SINH -> x.mul(sinhOverX(x2))
         HYPERBOLIC_FUNCTION_COSH -> coshSeries(x2)
-        HYPERBOLIC_FUNCTION_TANH -> W4.div(W4.mul(x, sinhOverX(x2)), coshSeries(x2))
-        HYPERBOLIC_FUNCTION_ASINH -> W4.mul(x, asinhOverX(x2))
-        else -> W4.mul(x, atanhOverX(x2)) // atanh
+        HYPERBOLIC_FUNCTION_TANH -> x.mul(sinhOverX(x2)).div(coshSeries(x2))
+        HYPERBOLIC_FUNCTION_ASINH -> x.mul(asinhOverX(x2))
+        else -> x.mul(atanhOverX(x2)) // atanh
     }
     return roundValue(v, 130, neg, rounding, ctxnull)
 }
@@ -197,8 +209,8 @@ private fun expBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundi
         if (k == NO_EXPONENT) {
             return null
         }
-        val one = W4.of(1)
-        val t = W4.sub(one, W4.scale(W4.inv(W4.add(expValue(y, k.toInt()), one)), 1))
+        val one = Base2Float.of(BN, 1)
+        val t = one.sub(expValue(y, k.toInt()).add(one).inv().scale(1))
         return roundValue(t, 69 + t.e, neg, rounding, ctxnull)
     }
     if (!unsignedLT(o[4], 70L)) { // e^|x| / 2 = e^(|x| - ln 2): e^-|x| is below 2^-89 of a unit, and expFixed's error 2^-75
@@ -207,10 +219,9 @@ private fun expBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundi
         }
         var b = 0L
         for (i in 0 until 4) {
-            val d = o[i] - FIXED_LN2[i]
-            val d2 = d - b
-            b = (if (unsignedLT(o[i], FIXED_LN2[i])) 1L else 0L) + (if (unsignedLT(d, b)) 1L else 0L)
-            o[i] = d2
+            val d = o[i] - FIXED_LN2[i] - b
+            b = borrowOfDifference(o[i], FIXED_LN2[i], d)
+            o[i] = d
         }
         o[4] -= b
         val r = expFixed(o, false, 0, false, 74) ?: return null
@@ -231,12 +242,12 @@ private fun expBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundi
     }
     val e1 = expValue(y1, k1.toInt())
     val e2 = expValue(y2, k2.toInt())
-    val sum = W4.add(e1, e2)
+    val sum = e1.add(e2)
     if (fn == HYPERBOLIC_FUNCTION_COSH) {
-        return roundValue(W4.scale(sum, -1), 69, false, rounding, ctxnull)
+        return roundValue(sum.scale(-1), 69, false, rounding, ctxnull)
     }
-    val d = W4.sub(e1, e2)
-    return roundValue(W4.scale(d, -1), 69 - (sum.e - d.e), neg, rounding, ctxnull)
+    val d = e1.sub(e2)
+    return roundValue(d.scale(-1), 69 - (sum.e - d.e), neg, rounding, ctxnull)
 }
 
 /** asinh, acosh and atanh */
@@ -245,16 +256,16 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
     val s = LongArray(4)
     if (sci >= 30) { // asinh or acosh: ln 2|x|
         lnOfTwice(s, cLo, cHi, q)
-        return roundLogarithm(s, false, neg, rounding, ctxnull)
+        return roundLog(s, false, neg, rounding, ctxnull)
     }
     val x = decimalValue(cLo, cHi, q)
-    val one = W4.of(1)
+    val one = Base2Float.of(BN, 1)
     if ((fn != HYPERBOLIC_FUNCTION_ACOSH) && (x.e <= -16)) { // below 2^-16
         return nearZero(fn, neg, x, rounding, ctxnull)
     }
     if (fn == HYPERBOLIC_FUNCTION_ASINH) {
-        lnOfValue(s, W4.add(x, W4.sqrt(W4.add(W4.sqr(x), one)))) // ln(|x| + sqrt(x^2 + 1))
-        return roundLogarithm(s, false, neg, rounding, ctxnull)
+        lnOfValue(s, x.add(x.sqr().add(one).sqrt())) // ln(|x| + sqrt(x^2 + 1))
+        return roundLog(s, false, neg, rounding, ctxnull)
     }
     // |x - 1|, exactly when q is from -34 to 0
     var less = if ((q <= 0) && (q >= -34)) {
@@ -266,26 +277,26 @@ private fun lnBased(fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, roundin
             decimalValue(cLo - tLo, cHi - tHi - (if (unsignedLT(cLo, tLo)) 1L else 0L), q)
         }
     } else {
-        W4.sub(x, one)
+        x.sub(one)
     }
-    less = Base2Float(less.w, less.e, false)
+    less = less.withSign(false)
     if ((fn == HYPERBOLIC_FUNCTION_ACOSH) && (less.e <= -16)) { // d = x - 1 below 2^-16: 2 asinh sqrt(d/2), as nearZero
-        val half = W4.scale(less, -1)
-        val y = W4.sqrt(half)
-        return roundValue(W4.scale(W4.mul(y, asinhOverX(half)), 1), 130, false, rounding, ctxnull)
+        val half = less.scale(-1)
+        val y = half.sqrt()
+        return roundValue(y.mul(asinhOverX(half)).scale(1), 130, false, rounding, ctxnull)
     }
     if (fn == HYPERBOLIC_FUNCTION_ACOSH) { // ln(1 + d + sqrt(d (d + 2))), d = x - 1
-        lnOfValue(s, W4.add(one, W4.add(less, W4.sqrt(W4.mul(less, W4.add(less, W4.of(2)))))))
-        return roundLogarithm(s, false, false, rounding, ctxnull)
+        lnOfValue(s, one.add(less.add(less.mul(less.add(Base2Float.of(BN, 2))).sqrt())))
+        return roundLog(s, false, false, rounding, ctxnull)
     }
-    lnOfValue(s, W4.div(W4.add(one, x), less)) // atanh: ln((1 + |x|) / (1 - |x|)) / 2
-    return roundLogarithm(s, true, neg, rounding, ctxnull)
+    lnOfValue(s, one.add(x).div(less)) // atanh: ln((1 + |x|) / (1 - |x|)) / 2
+    return roundLog(s, true, neg, rounding, ctxnull)
 }
 
 /**
- * fn of x = (-1)^neg c 10^q, c = (cHi:cLo), for the x that base2FloatHyperbolic takes and
- * with |x| at least 10^-20 (D128Hyperbolic nudges smaller ones); tanh's |x| is below 100 (the
- * C's fixedPointHyperbolic).
+ * fn of x = (-1)^neg c 10^q, for the x that base2FloatHyperbolic takes and with |x| at least
+ * 10^-20 (D128Hyperbolic nudges smaller ones); tanh's |x| is below 100 (the C's
+ * fixedPointHyperbolic).
  */
 internal fun fixedPointHyperbolic(
     fn: Int, neg: Boolean, cLo: Long, cHi: Long, q: Int, rounding: Int, ctxnull: Context?,

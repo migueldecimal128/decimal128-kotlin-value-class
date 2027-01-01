@@ -23,7 +23,7 @@ import kotlin.math.ln
 // (src/bid_wide.c, src/bid_wide_impl.h), which checks it against a 20,000-bit oracle: exp, ln, the
 // rounding test, the hyperbolic functions, its trig functions and its inverse trig functions
 // (angle), to which the half-revolution forms are added (decimal128-c 853412f).
-// Each operation is right to a few last bits; BASE2_FLOAT_SAFE_BIT_COUNT leaves 80 bits for all of
+// Each operation is right to a few last bits; base2FloatSafeBitCount leaves 80 bits for all of
 // them.
 
 /** The hyperbolic functions (the C's HyperbolicFunction). */
@@ -65,10 +65,14 @@ internal val BASE2_FLOAT_LN2: LongArray = longArrayOf(
     0x40f343267298b62duL.toLong(), 0xc9e3b39803f2f6afuL.toLong(), 0xb17217f7d1cf79abuL.toLong(),
 )
 
+/** The bits of a bn-word result that are right: 80 are left for the error of the operations. */
+private fun base2FloatSafeBitCount(bn: Int): Int {
+    return 64 * bn - 80
+}
+
 /** The kernel at one word count, 6 or 12 (the C's Base2FloatKernelBody.h for one BN). */
 private class Base2FloatKernel(val bn: Int) {
     private val a = if (bn == 6) BASE2_FLOAT_384 else BASE2_FLOAT_768
-    private val base2FloatSafeBitCount = 64 * bn - 80
 
     fun exp(x: Base2Float): Base2Float { // |x| below 2^20
         if (a.isZero(x) || (x.e < -64 * bn)) {
@@ -178,7 +182,7 @@ private class Base2FloatKernel(val bn: Int) {
         val x = a.pow10(a.of128(cLo, cHi), q)
         val one = a.of(1)
         var v: Base2Float
-        var safe = base2FloatSafeBitCount
+        var safe = base2FloatSafeBitCount(bn)
         if ((fn == HYPERBOLIC_FUNCTION_SINH) || (fn == HYPERBOLIC_FUNCTION_COSH) || (fn == HYPERBOLIC_FUNCTION_TANH)) {
             val e = exp(x)
             val i = a.inv(e)
@@ -237,7 +241,7 @@ private class Base2FloatKernel(val bn: Int) {
             v = if (fn == TRIG_PI_FUNCTION_COS) cs else if (fn == TRIG_PI_FUNCTION_TAN) a.div(sn, cs) else a.div(cs, sn)
         }
         v = Base2Float(v.w, v.e, neg)
-        return round(v, base2FloatSafeBitCount, rounding, ctxnull)
+        return round(v, base2FloatSafeBitCount(bn), rounding, ctxnull)
     }
 
     /**
@@ -303,7 +307,7 @@ private class Base2FloatKernel(val bn: Int) {
         }
         val neg = if (fn == TRIG_FUNCTION_SIN) (xneg != t.odd) else if (fn == TRIG_FUNCTION_COS) t.odd else (xneg != t.above)
         v = Base2Float(v.w, v.e, neg)
-        return round(v, base2FloatSafeBitCount, rounding, ctxnull)
+        return round(v, base2FloatSafeBitCount(bn), rounding, ctxnull)
     }
 
     /**
@@ -374,7 +378,7 @@ private class Base2FloatKernel(val bn: Int) {
             v = a.div(v, a.load(BASE2_FLOAT_PI, 2))
         }
         v = Base2Float(v.w, v.e, neg)
-        return round(v, base2FloatSafeBitCount, rounding, ctxnull)
+        return round(v, base2FloatSafeBitCount(bn), rounding, ctxnull)
     }
 }
 

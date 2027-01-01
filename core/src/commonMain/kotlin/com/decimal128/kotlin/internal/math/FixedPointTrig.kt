@@ -36,35 +36,32 @@ private val TWO_TO_64: Double = Double.fromBits((1023L + 64L) shl 52)
 /** 1/pi in 192 bits, low by below 1: the top three words of TRIG_INV_PI (the C's TRIG_INV_PI + 5). */
 private val TRIG_INV_PI_192: LongArray = TRIG_INV_PI.copyOfRange(5, 8)
 
-private val F3_ZERO: LongArray = LongArray(3)
-
-private fun f3Of(w0: Long, w1: Long, w2: Long): LongArray {
-    return longArrayOf(w0, w1, w2)
-}
+private val FIXED_ZERO: LongArray = longArrayOf(0L, 0L, 0L)
+private val FIXED_ALMOST_ONE: LongArray = longArrayOf(-1L, -1L, -1L)
 
 /** The high 192 bits of a * b (the C's mul_fixed192). */
-private fun f3Product(a: LongArray, b: LongArray): LongArray {
+private fun mul_fixed192(a: LongArray, b: LongArray): LongArray {
     val r = LongArray(3)
     mul_fixed192(r, a, b)
     return r
 }
 
 /** The high 192 bits of a * a (the C's sqr_fixed192). */
-private fun f3Squared(a: LongArray): LongArray {
+private fun sqr_fixed192(a: LongArray): LongArray {
     val r = LongArray(3)
     sqr_fixed192(r, a)
     return r
 }
 
 /** a + b, modulo 2^192 (the C's add_fixed192, its carry dropped). */
-private fun f3Sum(a: LongArray, b: LongArray): LongArray {
+private fun add_fixed192(a: LongArray, b: LongArray): LongArray {
     val r = LongArray(3)
     add_fixed192(r, a, b)
     return r
 }
 
 /** a - b, modulo 2^192 (the C's sub_fixed192). */
-private fun f3Difference(a: LongArray, b: LongArray): LongArray {
+private fun sub_fixed192(a: LongArray, b: LongArray): LongArray {
     val r = LongArray(3)
     sub_fixed192(r, a, b)
     return r
@@ -105,11 +102,11 @@ private fun cosSeries(t2: Base2Float): Base2Float {
 
 /** The 192-bit fraction a shifted left by 2, its top 2 bits being 0. */
 private fun shl2_fixed192(a: LongArray): LongArray {
-    return f3Of(a[0] shl 2, (a[1] shl 2) or (a[0] ushr 62), (a[2] shl 2) or (a[1] ushr 62))
+    return longArrayOf(a[0] shl 2, (a[1] shl 2) or (a[0] ushr 62), (a[2] shl 2) or (a[1] ushr 62))
 }
 
 private fun shl1_fixed192(a: LongArray): LongArray {
-    return f3Of(a[0] shl 1, (a[1] shl 1) or (a[0] ushr 63), (a[2] shl 1) or (a[1] ushr 63))
+    return longArrayOf(a[0] shl 1, (a[1] shl 1) or (a[0] ushr 63), (a[2] shl 1) or (a[1] ushr 63))
 }
 
 /** a shifted left by z, 0 <= z < 64, its top z bits being 0. */
@@ -117,7 +114,14 @@ private fun shl_fixed192(a: LongArray, z: Int): LongArray {
     if (z == 0) {
         return a
     }
-    return f3Of(a[0] shl z, (a[1] shl z) or (a[0] ushr (64 - z)), (a[2] shl z) or (a[1] ushr (64 - z)))
+    return longArrayOf(a[0] shl z, (a[1] shl z) or (a[0] ushr (64 - z)), (a[2] shl z) or (a[1] ushr (64 - z)))
+}
+
+/** a[0 ..< na] >> s, its low three words. */
+private fun ofU64ArrayShifted_fixed192(a: LongArray, na: Int, s: Int): LongArray {
+    val r = LongArray(3)
+    shr_u64Array(r, 3, a, na, s)
+    return r
 }
 
 /** a shifted right by s, s at least 0 (the C's shr_fixed192). */
@@ -127,9 +131,8 @@ private fun shr_fixed192(a: LongArray, s: Int): LongArray {
     return r
 }
 
-/** The C's (uint64_t)(y * 0x1p64) for y in [0, 1), and UINT64_MAX for y at least 1. */
-private fun fractionWord(y: Double): Long {
-    return if (y >= 1) -1L else (y * TWO_TO_64).toULong().toLong()
+private fun isZero_fixed192(a: LongArray): Boolean {
+    return (a[0] or a[1] or a[2]) == 0L
 }
 
 /**
@@ -139,14 +142,14 @@ private fun fractionWord(y: Double): Long {
  */
 private fun halfReciprocal(d: LongArray): LongArray {
     val y = 0.5 / (unsignedToDouble(d[2]) * TWO_TO_MINUS_64 + unsignedToDouble(d[1]) * TWO_TO_MINUS_128)
-    var r = f3Of(0L, 0L, fractionWord(y))
-    val half = f3Of(0L, 0L, Long.MIN_VALUE)
+    var r = longArrayOf(0L, 0L, if (y >= 1) -1L else (y * TWO_TO_64).toULong().toLong())
+    val half = longArrayOf(0L, 0L, Long.MIN_VALUE)
     for (i in 0 until 2) { // r += 2 r (1/2 - d r)
-        val p = f3Product(d, r)
+        val p = mul_fixed192(d, r)
         r = if (p[2] < 0L) {
-            f3Difference(r, shl1_fixed192(f3Product(r, f3Difference(p, half))))
+            sub_fixed192(r, shl1_fixed192(mul_fixed192(r, sub_fixed192(p, half))))
         } else {
-            f3Sum(r, shl1_fixed192(f3Product(r, f3Difference(half, p))))
+            add_fixed192(r, shl1_fixed192(mul_fixed192(r, sub_fixed192(half, p))))
         }
     }
     return r
@@ -161,10 +164,10 @@ private fun sinVersSeries(qOut: LongArray, s2: LongArray): LongArray {
     var p = FIXED_FACT[17]
     var q = FIXED_FACT[16]
     for (i in 15 downTo 3 step 2) {
-        p = f3Difference(FIXED_FACT[i], f3Product(s2, p))
+        p = sub_fixed192(FIXED_FACT[i], mul_fixed192(s2, p))
     }
     for (i in 14 downTo 2 step 2) {
-        q = f3Difference(FIXED_FACT[i], f3Product(s2, q))
+        q = sub_fixed192(FIXED_FACT[i], mul_fixed192(s2, q))
     }
     q.copyInto(qOut)
     return p
@@ -178,8 +181,8 @@ private fun sinVersSeries(qOut: LongArray, s2: LongArray): LongArray {
  * Every term is in [0, 1), and the sums are too; Fixed192 arithmetic wraps, so the order is free.
  */
 private fun rotate(sinA: LongArray, versA: LongArray, sn: LongArray, vs: LongArray) {
-    val s = f3Sum(f3Difference(sinA, f3Product(sinA, vs)), f3Difference(sn, f3Product(versA, sn)))
-    val v = f3Sum(f3Difference(f3Sum(versA, vs), f3Product(versA, vs)), f3Product(sinA, sn))
+    val s = add_fixed192(sub_fixed192(sinA, mul_fixed192(sinA, vs)), sub_fixed192(sn, mul_fixed192(versA, sn)))
+    val v = add_fixed192(sub_fixed192(add_fixed192(versA, vs), mul_fixed192(versA, vs)), mul_fixed192(sinA, sn))
     s.copyInto(sn)
     v.copyInto(vs)
 }
@@ -250,27 +253,25 @@ private fun trigPiOfU64Array(
         return fixedNudge(neg, 1L, 0L, 0, false, rounding, ctxnull)
     }
     if (zg >= 13) { // g below 2^-12: t = pi g = T 2^(2 - zg), T = (pi/4) G in [0.39, 0.79)
-        val gw = LongArray(3)
-        shr_u64Array(gw, 3, o, no, bits - 192) // G's 192 bits, low by below 1
-        val t = f3Product(TRIG_PI_OVER_4, gw)
-        val tt = f3Squared(t) // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
-        val t2 = LongArray(3)
-        shr_u64Array(t2, 3, tt, 3, 2 * zg - 4)
+        val gw = ofU64ArrayShifted_fixed192(o, no, bits - 192) // G's 192 bits, low by below 1
+        val t = mul_fixed192(TRIG_PI_OVER_4, gw)
+        val tt = sqr_fixed192(t) // t^2 = tt 2^(4 - 2 zg), 2 zg - 4 at least 22
+        val t2 = shr_fixed192(tt, 2 * zg - 4)
         val p = sinVersSeries(q, t2)
-        sn = f3Difference(t, f3Product(t, f3Product(t2, p)))
-        vs = f3Product(t2, q)
+        sn = sub_fixed192(t, mul_fixed192(t, mul_fixed192(t2, p)))
+        vs = mul_fixed192(t2, q)
         zs = zg - 2
     } else {
         // g = j/1024 + h, h below 2^-10, and s = pi h below 2^-8.3
         val f = LongArray(4)
         shr_u64Array(f, 4, o, no, sh - 256) // g's 256 fraction bits
         val j = (f[3] ushr 54).toInt()
-        val h = f3Of(f[1], f[2], f[3] and ((1L shl 54) - 1))
-        val s = f3Product(TRIG_PI_OVER_4, shl2_fixed192(h))
-        val s2 = f3Squared(s)
+        val h = longArrayOf(f[1], f[2], f[3] and ((1L shl 54) - 1))
+        val s = mul_fixed192(TRIG_PI_OVER_4, shl2_fixed192(h))
+        val s2 = sqr_fixed192(s)
         val p = sinVersSeries(q, s2)
-        sn = f3Difference(s, f3Product(s, f3Product(s2, p)))
-        vs = f3Product(s2, q)
+        sn = sub_fixed192(s, mul_fixed192(s, mul_fixed192(s2, p)))
+        vs = mul_fixed192(s2, q)
         rotate(TRIG_SIN[j], TRIG_VERS[j], sn, vs)
         zs = 0
     }
@@ -289,16 +290,18 @@ private fun trigPiOfU64Array(
         return null
     }
     // 1 - vers; for a g below about 2^-96 vers is 0 in 192 bits, and 1 - 2^-192 stands for 1
-    val c = if ((vs[0] or vs[1] or vs[2]) == 0L) f3Of(-1L, -1L, -1L) else f3Difference(F3_ZERO, vs)
+    val c = if (isZero_fixed192(vs)) FIXED_ALMOST_ONE else sub_fixed192(FIXED_ZERO, vs)
     return when (fn) {
         TRIG_PI_FUNCTION_SIN -> roundWords(sn, 192 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull)
         TRIG_PI_FUNCTION_COS -> roundWords(c, 192, 0, if (cap < 72) cap else 72, neg, rounding, ctxnull)
         TRIG_PI_FUNCTION_TAN -> // sin / cos = 2 sin (1/(2 cos))
-            roundWords(f3Product(sn, halfReciprocal(c)), 191 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull)
+            roundWords(
+                mul_fixed192(sn, halfReciprocal(c)), 191 + zs, 0, if (cap < 62) cap else 62, neg, rounding, ctxnull,
+            )
         else -> { // cos / sin, sin normalized to [1/2, 1) by z
             val z = 64 - bitLen_u64(sn[2])
             roundWords(
-                f3Product(c, halfReciprocal(shl_fixed192(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg,
+                mul_fixed192(c, halfReciprocal(shl_fixed192(sn, z))), 191 - z - zs, 0, if (cap < 62) cap else 62, neg,
                 rounding, ctxnull,
             )
         }
@@ -332,13 +335,11 @@ internal fun fixedFractionOfTen(out: LongArray, cLo: Long, cHi: Long, k: Int): B
 
 // Ten-word numbers, least significant word first.
 
-private fun shl1_640(a: LongArray): LongArray {
-    val r = LongArray(10)
+private fun shl1_640(r: LongArray, a: LongArray) {
     for (i in 9 downTo 1) {
         r[i] = (a[i] shl 1) or (a[i - 1] ushr 63)
     }
     r[0] = a[0] shl 1
-    return r
 }
 
 private fun lt_640(a: LongArray, b: LongArray): Boolean {
@@ -350,15 +351,13 @@ private fun lt_640(a: LongArray, b: LongArray): Boolean {
     return false
 }
 
-private fun sub_640(a: LongArray, b: LongArray): LongArray {
-    val r = LongArray(10)
+private fun sub_640(r: LongArray, a: LongArray, b: LongArray) {
     var borrow = 0L
     for (i in 0 until 10) {
         val d = a[i] - b[i] - borrow
         borrow = ((a[i].inv() and b[i]) or ((a[i] xor b[i]).inv() and d)) ushr 63
         r[i] = d
     }
-    return r
 }
 
 /**
@@ -436,19 +435,22 @@ internal fun fixedPointTrig(
     } else {
         odd = fixedFractionOfTen(ri, y[8], y[9], k)
     }
-    var n = longArrayOf(y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], ri[0], ri[1])
+    val n = longArrayOf(y[0], y[1], y[2], y[3], y[4], y[5], y[6], y[7], ri[0], ri[1])
     val d = longArrayOf(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, powerOfTen128Lo(k), powerOfTen128Hi(k))
     // sin pi (m + f) = (-1)^m sin pi f, cos likewise; tan has the period 1
     var neg = if (fn == TRIG_FUNCTION_SIN) (xneg != odd) else if (fn == TRIG_FUNCTION_COS) odd else xneg
-    var n2 = shl1_640(n)
+    val n2 = LongArray(10)
+    val n4 = LongArray(10)
+    val g = LongArray(10)
+    shl1_640(n2, n)
     if (lt_640(d, n2)) { // f above 1/2: sin pi (1 - f) = sin pi f, cos and tan change sign
-        n = sub_640(d, n)
-        n2 = shl1_640(n)
+        sub_640(n, d, n)
+        shl1_640(n2, n)
         if (fn != TRIG_FUNCTION_SIN) {
             neg = !neg
         }
     }
-    val n4 = shl1_640(n2)
+    shl1_640(n4, n2)
     val near = !lt_640(d, n4) // f at most 1/4
     val kn = when (fn) {
         TRIG_FUNCTION_SIN -> if (near) TRIG_PI_FUNCTION_SIN else TRIG_PI_FUNCTION_COS
@@ -458,7 +460,7 @@ internal fun fixedPointTrig(
     if (near) {
         return trigPiOfFraction(kn, neg, n, 0, k, rounding, ctxnull)
     }
-    val g = sub_640(d, n2) // 1/2 - f, times 2
+    sub_640(g, d, n2) // 1/2 - f, times 2
     return trigPiOfFraction(kn, neg, g, 1, k, rounding, ctxnull)
 }
 
@@ -494,9 +496,9 @@ private const val ATAN_SMALL_TERMS: Int = 9
 private fun atanSeries(r: LongArray, r2: LongArray, terms: Int): LongArray {
     var p = TRIG_ODD_INV[terms]
     for (k in terms - 1 downTo 1) {
-        p = f3Difference(TRIG_ODD_INV[k], f3Product(r2, p))
+        p = sub_fixed192(TRIG_ODD_INV[k], mul_fixed192(r2, p))
     }
-    return f3Difference(r, f3Product(r, f3Product(r2, p)))
+    return sub_fixed192(r, mul_fixed192(r, mul_fixed192(r2, p)))
 }
 
 /**
@@ -549,21 +551,21 @@ private fun atanOfTable(y: LongArray, x: LongArray): LongArray {
     if (j > 63) {
         j = 63
     }
-    val c = f3Of(0L, 0L, (2L * j + 1) shl 57)
-    var num = f3Difference(y, f3Product(c, x))
+    val c = longArrayOf(0L, 0L, (2L * j + 1) shl 57)
+    var num = sub_fixed192(y, mul_fixed192(c, x))
     val below = num[2] < 0L // y/x below c
     if (below) {
-        num = f3Difference(F3_ZERO, num)
+        num = sub_fixed192(FIXED_ZERO, num)
     }
-    var den = f3Sum(x, f3Product(c, y)) // in [1/4, 1)
+    var den = add_fixed192(x, mul_fixed192(c, y)) // in [1/4, 1)
     var s = 1
     if (den[2] >= 0L) {
         den = shl1_fixed192(den)
         s = 2
     }
-    val r = shl_fixed192(f3Product(num, halfReciprocal(den)), s)
-    val a = atanSeries(r, f3Squared(r), ATAN_TABLE_TERMS)
-    return if (below) f3Difference(TRIG_ATAN_MID[j], a) else f3Sum(TRIG_ATAN_MID[j], a)
+    val r = shl_fixed192(mul_fixed192(num, halfReciprocal(den)), s)
+    val a = atanSeries(r, sqr_fixed192(r), ATAN_TABLE_TERMS)
+    return if (below) sub_fixed192(TRIG_ATAN_MID[j], a) else add_fixed192(TRIG_ATAN_MID[j], a)
 }
 
 /**
@@ -593,11 +595,11 @@ private fun angleRound(
     val zt: Int
     val phi: LongArray // atan(y/x) = phi 2^-(192 + zt)
     if (d <= -12) { // below 2^-11: the series alone, on y/x normalized
-        var t = f3Product(ym, halfReciprocal(xm)) // ym / (2 xm) in (1/4, 1)
+        var t = mul_fixed192(ym, halfReciprocal(xm)) // ym / (2 xm) in (1/4, 1)
         val s = if (t[2] < 0L) 0 else 1
         t = shl_fixed192(t, s)
         zt = s - d - 1 // y/x = t 2^-zt, zt at least 11
-        phi = atanSeries(t, shr_fixed192(f3Squared(t), 2 * zt), ATAN_SMALL_TERMS)
+        phi = atanSeries(t, shr_fixed192(sqr_fixed192(t), 2 * zt), ATAN_SMALL_TERMS)
     } else {
         phi = atanOfTable(shr_fixed192(ym, 1 - d), shr_fixed192(xm, 1))
         zt = 0
@@ -610,14 +612,14 @@ private fun angleRound(
     } else { // 190 fraction bits: TRIG_PI_OVER_4 is pi in them
         val pi190 = TRIG_PI_OVER_4
         val p = shr_fixed192(phi, zt + 2)
-        v = if (swap) f3Difference(shr_fixed192(pi190, 1), p) else p
+        v = if (swap) sub_fixed192(shr_fixed192(pi190, 1), p) else p
         if (left) {
-            v = f3Difference(pi190, v)
+            v = sub_fixed192(pi190, v)
         }
         sh = 190
     }
     if (pi) { // 1/pi in 192 bits, low by below 1
-        v = f3Product(v, TRIG_INV_PI_192)
+        v = mul_fixed192(v, TRIG_INV_PI_192)
     }
     // Error. y/x is within 2^-185 of it (each part within 2^-186), and atan changes relatively less
     // than its argument; the series and the reductions add below 8 last bits of 2^-192 and of the
@@ -649,14 +651,14 @@ internal fun fixedPointAngle(
  */
 private fun halfRootReciprocal(v: LongArray): LongArray {
     val y = 0.5 / kotlin.math.sqrt(unsignedToDouble(v[2]) * TWO_TO_MINUS_64 + unsignedToDouble(v[1]) * TWO_TO_MINUS_128)
-    var s = f3Of(0L, 0L, fractionWord(y))
-    val quarter = f3Of(0L, 0L, 1L shl 62)
+    var s = longArrayOf(0L, 0L, if (y >= 1) -1L else (y * TWO_TO_64).toULong().toLong())
+    val quarter = longArrayOf(0L, 0L, 1L shl 62)
     for (i in 0 until 2) {
-        val e = f3Difference(f3Product(v, f3Squared(s)), quarter) // v s^2 - 1/4, small
+        val e = sub_fixed192(mul_fixed192(v, sqr_fixed192(s)), quarter) // v s^2 - 1/4, small
         s = if (e[2] < 0L) {
-            f3Sum(s, shl1_fixed192(f3Product(s, f3Difference(F3_ZERO, e))))
+            add_fixed192(s, shl1_fixed192(mul_fixed192(s, sub_fixed192(FIXED_ZERO, e))))
         } else {
-            f3Difference(s, shl1_fixed192(f3Product(s, e)))
+            sub_fixed192(s, shl1_fixed192(mul_fixed192(s, e)))
         }
     }
     return s
@@ -682,7 +684,7 @@ internal fun fixedPointArcSinCos(
         val eu = decimalToBinary(um, oneLo - cLo, oneHi - cHi - (if (unsignedLT(oneLo, cLo)) 1L else 0L), q)
         val sumLo = oneLo + cLo
         val ew = decimalToBinary(wm, sumLo, oneHi + cHi + (if (unsignedLT(sumLo, cLo)) 1L else 0L), q)
-        vm = f3Product(um, wm)
+        vm = mul_fixed192(um, wm)
         ev = eu + ew
         if (vm[2] >= 0L) {
             vm = shl1_fixed192(vm)
@@ -690,8 +692,8 @@ internal fun fixedPointArcSinCos(
         }
     } else { // a below 1/10, a^2 below 1/100; for an a below about 2^-96, a^2 is 0 in 192 bits, and
         // 1 - 2^-192 stands for 1
-        val a2 = shr_fixed192(f3Squared(am), -2 * ea)
-        vm = if ((a2[0] or a2[1] or a2[2]) == 0L) f3Of(-1L, -1L, -1L) else f3Difference(F3_ZERO, a2)
+        val a2 = shr_fixed192(sqr_fixed192(am), -2 * ea)
+        vm = if (isZero_fixed192(a2)) FIXED_ALMOST_ONE else sub_fixed192(FIXED_ZERO, a2)
         ev = 0
     }
     // its root, rm 2^(er - 192): v in [1/4, 1) times 2^(an even power)
@@ -699,7 +701,7 @@ internal fun fixedPointArcSinCos(
         vm = shr_fixed192(vm, 1)
         ev++
     }
-    var rm = shl1_fixed192(f3Product(vm, halfRootReciprocal(vm))) // 2 v / (2 sqrt v), in [1/2, 1)
+    var rm = shl1_fixed192(mul_fixed192(vm, halfRootReciprocal(vm))) // 2 v / (2 sqrt v), in [1/2, 1)
     var er = ev / 2
     if (rm[2] >= 0L) { // only for a v of 1/4 less its last bits
         rm = shl1_fixed192(rm)
